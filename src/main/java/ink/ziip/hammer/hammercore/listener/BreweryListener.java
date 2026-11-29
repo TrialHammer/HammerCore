@@ -6,6 +6,7 @@ import com.dre.brewery.api.events.brew.BrewDrinkEvent;
 import com.dre.brewery.recipe.BRecipe;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
+import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
@@ -143,7 +144,7 @@ public class BreweryListener extends BaseListener {
         final String finalCommand = command;
         // Run after the consume event so plugins handling /bend or /warp are not
         // re-entered while BreweryX is still processing the drink.
-        Bukkit.getScheduler().runTask(HammerCore.getInstance(), () -> {
+        Scheduler.runGlobal(HammerCore.getInstance(), () -> {
             try {
                 Bukkit.getServer().dispatchCommand(Bukkit.getServer().getConsoleSender(), finalCommand);
             } catch (RuntimeException exception) {

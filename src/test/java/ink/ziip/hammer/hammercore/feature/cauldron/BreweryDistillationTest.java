@@ -30,7 +30,9 @@ class BreweryDistillationTest {
             distillation.check(stand);
             assertTrue(created.constructed().isEmpty());
 
-            when(inventory.getIngredient()).thenReturn(new ItemStack(Material.GLOWSTONE_DUST));
+            ItemStack ingredient = mock(ItemStack.class);
+            when(ingredient.getType()).thenReturn(Material.GLOWSTONE_DUST);
+            when(inventory.getIngredient()).thenReturn(ingredient);
             distillation.check(stand);
             assertTrue(created.constructed().isEmpty());
             distillation.check(stand);

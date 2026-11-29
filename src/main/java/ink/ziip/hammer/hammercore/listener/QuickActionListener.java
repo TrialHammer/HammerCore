@@ -3,6 +3,7 @@ package ink.ziip.hammer.hammercore.listener;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
+import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;
@@ -18,7 +19,6 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.BoundingBox;
 
 import java.util.Map;
@@ -77,14 +77,12 @@ public class QuickActionListener extends BaseListener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         if (!ConfigManager.UTIL_AUTO_RESPAWN_ENABLED) return;
         Player player = event.getEntity();
-        new BukkitRunnable() {
-            public void run() {
-                player.spigot().respawn();
-                if (ConfigManager.UTIL_AUTO_RESPAWN_LOCATION.getWorld() != null) {
-                    player.teleport(ConfigManager.UTIL_AUTO_RESPAWN_LOCATION);
-                }
+        Scheduler.runEntityLater(HammerCore.getInstance(), player, () -> {
+            player.spigot().respawn();
+            if (ConfigManager.UTIL_AUTO_RESPAWN_LOCATION.getWorld() != null) {
+                player.teleport(ConfigManager.UTIL_AUTO_RESPAWN_LOCATION);
             }
-        }.runTaskLater(HammerCore.getInstance(), ConfigManager.UTIL_AUTO_RESPAWN_DELAY_TICKS);
+        }, ConfigManager.UTIL_AUTO_RESPAWN_DELAY_TICKS);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -137,11 +135,8 @@ public class QuickActionListener extends BaseListener {
                     "quick-action.litter-warning",
                     Map.of("player", player.getName(), "seconds", String.valueOf(ConfigManager.SPAWN_LITTER_CLEANUP_SECONDS)));
         }
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (event.getItemDrop().isValid()) event.getItemDrop().remove();
-            }
-        }.runTaskLater(HammerCore.getInstance(), ConfigManager.SPAWN_LITTER_CLEANUP_DELAY_TICKS);
+        Scheduler.runEntityLater(HammerCore.getInstance(), event.getItemDrop(), () -> {
+            if (event.getItemDrop().isValid()) event.getItemDrop().remove();
+        }, ConfigManager.SPAWN_LITTER_CLEANUP_DELAY_TICKS);
     }
 }

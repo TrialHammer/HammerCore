@@ -240,7 +240,7 @@ final class NexoRecipeCatalog implements CommandExecutor {
         if (!(event.getWhoClicked() instanceof Player player) || !event.getClick().isMouseClick()
                 || event.isShiftClick()) return;
         var current = event.getView().getTopInventory();
-        core.getServer().getScheduler().runTask(core, () -> {
+        ink.ziip.hammer.hammercore.api.util.Scheduler.runGlobal(core, () -> {
             if (player.isOnline() && player.getOpenInventory().getTopInventory().equals(current)) action.accept(player);
         });
     }

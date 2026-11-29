@@ -6,6 +6,8 @@ import com.dre.brewery.recipe.BCauldronRecipe;
 import com.dre.brewery.recipe.RecipeItem;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
+import ink.ziip.hammer.hammercore.api.util.Scheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Chunk;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -35,8 +37,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,13 +53,13 @@ public final class CauldronAutomation extends BaseListener {
     private final Plugin brewery;
     private final ConfigurationSection config;
     private final NamespacedKey upgradeKey;
-    private final Map<Integer, BukkitTask> deferred = new HashMap<>();
+    private final Set<ScheduledTask> deferred = new HashSet<>();
     private final Set<Block> busy = new HashSet<>();
     private final Set<Block> stands = new HashSet<>();
     private final long delay;
     private final boolean dispenserEnabled;
     private BreweryDistillation distillation;
-    private BukkitTask standWatcher;
+    private ScheduledTask standWatcher;
 
     public CauldronAutomation(HammerCore core, Plugin brewery, ConfigurationSection config) {
         this.core = core;
@@ -80,8 +80,8 @@ public final class CauldronAutomation extends BaseListener {
                 for (var world : core.getServer().getWorlds()) {
                     for (var chunk : world.getLoadedChunks()) scan(chunk);
                 }
-                standWatcher = core.getServer().getScheduler().runTaskTimer(core, this::checkStands,
-                        Math.max(0, config.getLong("features.distillation.initial-delay-ticks", 10)),
+                standWatcher = Scheduler.runGlobalTimer(core, this::checkStands,
+                        Math.max(1, config.getLong("features.distillation.initial-delay-ticks", 10)),
                         Math.max(1, config.getLong("features.distillation.check-interval-ticks", 10)));
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 stopDistillation(e);
@@ -92,9 +92,9 @@ public final class CauldronAutomation extends BaseListener {
 
     public void stop() {
         unRegister();
-        if (standWatcher != null) standWatcher.cancel();
+        Scheduler.cancel(standWatcher);
         standWatcher = null;
-        deferred.values().forEach(BukkitTask::cancel);
+        deferred.forEach(Scheduler::cancel);
         deferred.clear();
         busy.clear();
         stands.clear();
@@ -127,7 +127,7 @@ public final class CauldronAutomation extends BaseListener {
         input.setAmount(1);
         event.setCancelled(true);
         busy.add(block);
-        later(() -> {
+        later(block, () -> {
             try {
                 if (event.isCancelled()) perform(block, destination, input, use);
             } finally {
@@ -242,7 +242,7 @@ public final class CauldronAutomation extends BaseListener {
         if (inventory.getType() != InventoryType.BREWING) return;
         Block block = inventory.getHolder() instanceof BrewingStand stand ? stand.getBlock()
                 : inventory.getLocation() != null ? inventory.getLocation().getBlock() : null;
-        if (block != null) later(() -> {
+        if (block != null) later(block, () -> {
             if (!event.isCancelled()) checkStand(block);
         });
     }
@@ -266,13 +266,18 @@ public final class CauldronAutomation extends BaseListener {
 
     private void checkStands() {
         if (!isDistillationActive()) return;
-        stands.removeIf(block -> !loaded(block) || block.getType() != Material.BREWING_STAND);
-        stands.forEach(this::checkStand);
+        // Each stand is checked on the region that owns it; the global tick only fans out.
+        for (Block block : Set.copyOf(stands)) {
+            Scheduler.runAt(core, block.getLocation(), () -> checkStand(block));
+        }
         if (distillation == null) stands.clear();
     }
 
     private void checkStand(Block block) {
-        if (!isDistillationActive() || !loaded(block) || block.getType() != Material.BREWING_STAND) return;
+        if (!isDistillationActive() || !loaded(block) || block.getType() != Material.BREWING_STAND) {
+            stands.remove(block);
+            return;
+        }
         try {
             distillation.check((BrewingStand) block.getState());
         } catch (RuntimeException | LinkageError e) {
@@ -282,7 +287,7 @@ public final class CauldronAutomation extends BaseListener {
 
     private void stopDistillation(Throwable e) {
         distillation = null;
-        if (standWatcher != null) standWatcher.cancel();
+        Scheduler.cancel(standWatcher);
         standWatcher = null;
         core.getLogger().log(Level.WARNING, "Could not start BreweryX distillation automatically", e);
     }
@@ -356,7 +361,7 @@ public final class CauldronAutomation extends BaseListener {
         String key = config.getString("effects.sounds." + name + ".key");
         if (key != null && key.matches("[A-Z_]+")) {
             try {
-                return Sound.valueOf(key).getKeyOrThrow().toString();
+                return Sound.valueOf(key).getKey().toString();
             } catch (IllegalArgumentException ignored) {
                 // A resource-pack sound need not be in the registry.
             }
@@ -368,15 +373,13 @@ public final class CauldronAutomation extends BaseListener {
         return (float) config.getDouble("effects.sounds." + name + "." + field, 1.0);
     }
 
-    private void later(Runnable action) {
-        BukkitTask scheduled = new BukkitRunnable() {
-            @Override
-            public void run() {
-                deferred.remove(getTaskId());
-                action.run();
-            }
-        }.runTaskLater(core, delay);
-        deferred.put(scheduled.getTaskId(), scheduled);
+    private void later(Block anchor, Runnable action) {
+        ScheduledTask[] holder = new ScheduledTask[1];
+        holder[0] = Scheduler.runAtLater(core, anchor.getLocation(), () -> {
+            deferred.remove(holder[0]);
+            action.run();
+        }, delay);
+        deferred.add(holder[0]);
     }
 
     private static Block inFront(Block source) {

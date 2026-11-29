@@ -4,13 +4,14 @@ import com.projectkorra.projectkorra.BendingPlayer;
 import com.projectkorra.projectkorra.Element;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
+import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import org.bukkit.GameMode;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class ElementTemperature extends BaseListener {
     private final int interval;
     private final List<String> priority;
     private final Map<UUID, Correction> corrections = new HashMap<>();
-    private BukkitTask ticker;
+    private ScheduledTask ticker;
     private SeasonsTemperature api;
     private TemperatureControl bounds;
     private boolean warned;
@@ -51,12 +52,12 @@ public final class ElementTemperature extends BaseListener {
 
     public void start() {
         register();
-        ticker = core.getServer().getScheduler().runTaskTimer(core, this::tick, interval, interval);
+        ticker = Scheduler.runGlobalTimer(core, this::tick, interval, interval);
     }
 
     public void stop() {
         unRegister();
-        if (ticker != null) ticker.cancel();
+        Scheduler.cancel(ticker);
         ticker = null;
         clear();
         api = null;
@@ -83,7 +84,7 @@ public final class ElementTemperature extends BaseListener {
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 warn("Could not initialize RealisticSeasons temperature API", e);
-                if (ticker != null) ticker.cancel();
+                Scheduler.cancel(ticker);
                 ticker = null;
                 return;
             }

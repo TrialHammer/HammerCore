@@ -17,11 +17,11 @@
         <maven.compiler.release>21</maven.compiler.release>
         <paper.version>26.3</paper.version>
         <paper.api-version>26.3</paper.api-version>
-        <spigot.version>${paper.version}-R0.1-SNAPSHOT</spigot.version>
+        <paper.api.version>26.3.build.254-stable</paper.api.version>
         <floodgate.version>2.2.5-SNAPSHOT</floodgate.version>
         <placeholderapi.version>2.12.3</placeholderapi.version>
         <protocollib.version>5.3.0</protocollib.version>
-        <adventure.version>4.26.1</adventure.version>
+        <adventure.version>5.2.0</adventure.version>
         <lombok.version>1.18.42</lombok.version>
         <junit.version>5.13.4</junit.version>
         <mockito.version>5.24.0</mockito.version>
@@ -60,9 +60,9 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.spigotmc</groupId>
-            <artifactId>spigot-api</artifactId>
-            <version>${spigot.version}</version>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>${paper.api.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -127,10 +127,36 @@
         </dependency>
         <dependency>
             <groupId>com.github.retrooper</groupId>
+            <artifactId>packetevents-api</artifactId>
+            <version>2.14.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.github.retrooper</groupId>
             <artifactId>packetevents-spigot</artifactId>
             <version>2.14.0</version>
             <scope>system</scope>
             <systemPath>${project.basedir}/libs/packetevents-spigot-2.14.0.jar</systemPath>
+        </dependency>
+        <!-- Nexo's published Maven artifact is API-only; its relocated triumph-gui
+             classes (com.nexomc.libs.gui.*) ship only in the plugin jar. Build this
+             compile-only stub from build-stubs/nexo-gui via scripts/build.sh so the
+             Nexo catalogue can compile. It is provided and never bundled. -->
+        <!-- Nexo's public API exposes unnamed-creative font types on its events, so
+             compile against the same creative-api the installed Nexo bundles. -->
+        <dependency>
+            <groupId>team.unnamed</groupId>
+            <artifactId>creative-api</artifactId>
+            <version>1.15.4</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/creative-api-1.15.4.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>com.nexomc</groupId>
+            <artifactId>nexo-gui-api-stub</artifactId>
+            <version>1.30</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/nexo-gui-api.jar</systemPath>
         </dependency>
         <dependency>
             <groupId>net.kyori</groupId>

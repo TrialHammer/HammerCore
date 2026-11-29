@@ -3,6 +3,7 @@ package ink.ziip.hammer.hammercore.command.sub;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.command.BaseSubCommand;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
+import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import net.coreprotect.CoreProtect;
@@ -17,7 +18,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -113,19 +113,18 @@ public class AdminCommand extends BaseSubCommand {
                 Snowball snowball = player.launchProjectile(Snowball.class);
                 snowball.setMetadata("hammercore", new FixedMetadataValue(HammerCore.getInstance(), "sonic-boom"));
                 snowball.setVelocity(player.getLocation().getDirection().normalize().multiply(ConfigManager.SONIC_BOOM_VELOCITY));
-                new BukkitRunnable() {
-                    int num = ConfigManager.SONIC_BOOM_STEPS;
-                    @Override public void run() {
-                        if (!snowball.isValid()) { cancel(); return; }
-                        Location location = snowball.getLocation();
-                        if (location.getWorld() != null) {
-                            location.getWorld().spawnParticle(Particle.SONIC_BOOM, location, ConfigManager.SONIC_BOOM_PARTICLE_COUNT);
-                            location.getWorld().playSound(location, Sound.ENTITY_WARDEN_SONIC_BOOM, ConfigManager.SONIC_BOOM_SOUND_VOLUME, ConfigManager.SONIC_BOOM_SOUND_PITCH);
-                        }
-                        if (num == 0) { snowball.remove(); cancel(); }
-                        num--;
+                int[] num = {ConfigManager.SONIC_BOOM_STEPS};
+                io.papermc.paper.threadedregions.scheduler.ScheduledTask[] holder = new io.papermc.paper.threadedregions.scheduler.ScheduledTask[1];
+                holder[0] = Scheduler.runEntityTimer(HammerCore.getInstance(), snowball, () -> {
+                    if (!snowball.isValid()) { Scheduler.cancel(holder[0]); return; }
+                    Location location = snowball.getLocation();
+                    if (location.getWorld() != null) {
+                        location.getWorld().spawnParticle(Particle.SONIC_BOOM, location, ConfigManager.SONIC_BOOM_PARTICLE_COUNT);
+                        location.getWorld().playSound(location, Sound.ENTITY_WARDEN_SONIC_BOOM, ConfigManager.SONIC_BOOM_SOUND_VOLUME, ConfigManager.SONIC_BOOM_SOUND_PITCH);
                     }
-                }.runTaskTimer(HammerCore.getInstance(), 0L, ConfigManager.SONIC_BOOM_INTERVAL_TICKS);
+                    if (num[0] == 0) { snowball.remove(); Scheduler.cancel(holder[0]); }
+                    num[0]--;
+                }, 1L, ConfigManager.SONIC_BOOM_INTERVAL_TICKS);
             }
             return true;
         }

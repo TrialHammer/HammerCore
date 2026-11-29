@@ -20,8 +20,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
-import org.bukkit.scheduler.BukkitScheduler;
-import org.bukkit.scheduler.BukkitTask;
+import io.papermc.paper.threadedregions.scheduler.RegionScheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,8 +40,8 @@ class CauldronAutomationTest {
     private MockedStatic<Bukkit> bukkit;
     private CauldronAutomation automation;
     private HammerCore core;
-    private BukkitScheduler scheduler;
-    private BukkitTask task;
+    private RegionScheduler regionScheduler;
+    private ScheduledTask task;
     private PluginManager events;
     private Block source;
     private Block target;
@@ -56,19 +56,20 @@ class CauldronAutomationTest {
     void setup() {
         core = mock(HammerCore.class);
         when(core.getName()).thenReturn("HammerCore");
+        when(core.namespace()).thenReturn("hammercore");
         var server = mock(Server.class);
         when(core.getServer()).thenReturn(server);
-        scheduler = mock(BukkitScheduler.class);
-        task = mock(BukkitTask.class);
+        regionScheduler = mock(RegionScheduler.class);
+        task = mock(ScheduledTask.class);
         events = mock(PluginManager.class);
         when(server.getPluginManager()).thenReturn(events);
         bukkit = mockStatic(Bukkit.class);
-        bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
+        bukkit.when(Bukkit::getRegionScheduler).thenReturn(regionScheduler);
         bukkit.when(() -> Bukkit.getRegistry(any())).thenAnswer(call -> mock(Registry.class));
         doAnswer(call -> {
-            pending = call.getArgument(1);
+            pending = () -> call.<java.util.function.Consumer<ScheduledTask>>getArgument(2).accept(task);
             return task;
-        }).when(scheduler).runTaskLater(eq(core), any(Runnable.class), eq(1L));
+        }).when(regionScheduler).runDelayed(eq(core), any(Location.class), any(), eq(1L));
 
         var config = YamlConfiguration.loadConfiguration(new InputStreamReader(
                 getClass().getResourceAsStream("/config.yml"), StandardCharsets.UTF_8))
@@ -126,18 +127,24 @@ class CauldronAutomationTest {
         assertTrue(event.isCancelled());
         verifyNoInteractions(nextState);
 
-        pending.run();
-        assertNull(slot.get());
-        verify(nextState).setType(Material.WATER_CAULDRON);
-        verify(nextLevel).setLevel(3);
-        var order = inOrder(events, nextState);
-        var levelEvent = ArgumentCaptor.forClass(CauldronLevelChangeEvent.class);
-        order.verify(events).callEvent(levelEvent.capture());
-        assertEquals(CauldronLevelChangeEvent.ChangeReason.BUCKET_EMPTY, levelEvent.getValue().getReason());
-        order.verify(nextState).update(true);
-        var output = ArgumentCaptor.forClass(ItemStack.class);
-        verify(world).dropItem(eq(new Location(world, 0.5, 63.25, 0.5)), output.capture());
-        assertEquals(Material.BUCKET, output.getValue().getType());
+        // Paper 26.3's ItemStack(Material) needs a live registry, so mock the
+        // container ItemStack the automation returns and expose its material.
+        try (var itemStacks = mockConstruction(ItemStack.class,
+                (mock, context) -> when(mock.getType()).thenReturn((Material) context.arguments().get(0)))) {
+            pending.run();
+            assertNull(slot.get());
+            verify(nextState).setType(Material.WATER_CAULDRON);
+            verify(nextLevel).setLevel(3);
+            var order = inOrder(events, nextState);
+            var levelEvent = ArgumentCaptor.forClass(CauldronLevelChangeEvent.class);
+            order.verify(events).callEvent(levelEvent.capture());
+            assertEquals(CauldronLevelChangeEvent.ChangeReason.BUCKET_EMPTY, levelEvent.getValue().getReason());
+            order.verify(nextState).update(true);
+            var output = ArgumentCaptor.forClass(ItemStack.class);
+            verify(world).dropItem(eq(new Location(world, 0.5, 63.25, 0.5)), output.capture());
+            assertEquals(Material.BUCKET, output.getValue().getType());
+            assertEquals(1, itemStacks.constructed().size());
+        }
     }
 
     @Test
@@ -173,6 +180,10 @@ class CauldronAutomationTest {
     }
 
     private BlockDispenseEvent waterBucket() {
-        return new BlockDispenseEvent(source, new ItemStack(Material.WATER_BUCKET), new Vector());
+        ItemStack item = mock(ItemStack.class);
+        when(item.getType()).thenReturn(Material.WATER_BUCKET);
+        when(item.getAmount()).thenReturn(1);
+        when(item.clone()).thenReturn(item);
+        return new BlockDispenseEvent(source, item, new Vector());
     }
 }

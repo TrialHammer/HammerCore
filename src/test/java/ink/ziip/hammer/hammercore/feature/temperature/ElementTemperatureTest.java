@@ -12,8 +12,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
-import org.bukkit.scheduler.BukkitScheduler;
-import org.bukkit.scheduler.BukkitTask;
+import io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -67,17 +67,17 @@ public class ElementTemperatureTest {
         var server = mock(Server.class);
         when(core.getServer()).thenReturn(server);
         when(core.getLogger()).thenReturn(Logger.getAnonymousLogger());
-        var scheduler = mock(BukkitScheduler.class);
-        when(server.getScheduler()).thenReturn(scheduler);
-        var arguments = ArgumentCaptor.forClass(Runnable.class);
-        var task = mock(BukkitTask.class);
-        when(scheduler.runTaskTimer(eq(core), arguments.capture(), eq(20L), eq(20L))).thenReturn(task);
+        var scheduler = mock(GlobalRegionScheduler.class);
+        var arguments = ArgumentCaptor.forClass(java.util.function.Consumer.class);
+        var task = mock(ScheduledTask.class);
+        when(scheduler.runAtFixedRate(eq(core), arguments.capture(), eq(20L), eq(20L))).thenReturn(task);
         var api = SeasonsAPI.getInstance();
         var plugins = mock(PluginManager.class);
 
         try (var bukkit = mockStatic(Bukkit.class); var bending = mockStatic(BendingPlayer.class);
              var hammer = mockStatic(HammerCore.class)) {
             bukkit.when(Bukkit::getPluginManager).thenReturn(plugins);
+            bukkit.when(Bukkit::getGlobalRegionScheduler).thenReturn(scheduler);
             hammer.when(HammerCore::getInstance).thenReturn(core);
             var player = mock(Player.class);
             when(player.getUniqueId()).thenReturn(UUID.randomUUID());
@@ -92,7 +92,7 @@ public class ElementTemperatureTest {
             config.set("priority", List.of("water", "fire"));
             var feature = new ElementTemperature(core, seasons, korra, config);
             feature.start();
-            var tick = arguments.getValue();
+            Runnable tick = () -> arguments.getValue().accept(task);
             tick.run();
             assertTrue(feature.isWaiting());
             assertEquals(0, feature.controlledCount());

@@ -2,6 +2,7 @@ name: HammerCore
 version: '${project.version}-${paper.version}'
 main: ink.ziip.hammer.hammercore.HammerCore
 api-version: '${paper.api-version}'
+folia-supported: true
 authors: [ EterLzb ]
 description: Core plugin of TrialHammer.
 depend:

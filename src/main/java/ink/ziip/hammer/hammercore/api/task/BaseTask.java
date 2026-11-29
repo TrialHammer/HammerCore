@@ -1,18 +1,18 @@
 package ink.ziip.hammer.hammercore.api.task;
 
 import ink.ziip.hammer.hammercore.HammerCore;
-import org.bukkit.scheduler.BukkitTask;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 
 /**
- * Reusable scheduled task. A cancelled BukkitRunnable cannot be scheduled again
- * on modern Paper, so this holds a {@link BukkitTask} handle instead and lets
+ * Reusable scheduled task. A cancelled runnable cannot be scheduled again
+ * on modern Paper, so this holds a {@link ScheduledTask} handle instead and lets
  * callers start/stop the task any number of times (for /reload).
  */
 public abstract class BaseTask {
 
     protected boolean started;
     protected int period;
-    private BukkitTask task;
+    private ScheduledTask task;
 
     public BaseTask(int period) {
         this.started = false;
@@ -26,8 +26,8 @@ public abstract class BaseTask {
 
     public void start() {
         stop();
-        this.task = HammerCore.getInstance().getServer().getScheduler()
-                .runTaskTimer(HammerCore.getInstance(), this::run, 1L, period);
+        this.task = ink.ziip.hammer.hammercore.api.util.Scheduler
+                .runGlobalTimer(HammerCore.getInstance(), this::run, 1L, period);
         started = true;
     }
 
@@ -37,9 +37,7 @@ public abstract class BaseTask {
 
     /** Cancels the underlying scheduler handle, if any. */
     protected void cancelTask() {
-        if (task != null) {
-            task.cancel();
-            task = null;
-        }
+        ink.ziip.hammer.hammercore.api.util.Scheduler.cancel(task);
+        task = null;
     }
 }
