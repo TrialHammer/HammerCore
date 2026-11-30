@@ -83,6 +83,10 @@ final class NexoRecipeCatalog implements CommandExecutor {
                     String id = NexoItems.idFromItem(recipe.getResult());
                     if (id != null) recipes.computeIfAbsent(id, ignored -> new ArrayList<>()).add(recipe);
                 });
+        for (var trade : NexoFabricLoom.trades()) {
+            String id = NexoItems.idFromItem(trade.getResult());
+            if (id != null) recipes.computeIfAbsent(id, ignored -> new ArrayList<>()).add(trade);
+        }
         ConfigurationSection layout = NexoInventory.LAYOUT.toSection();
         List<Category> categories = new ArrayList<>();
         for (File file : NexoItems.itemMap().keySet()) {

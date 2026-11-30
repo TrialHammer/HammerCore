@@ -2,6 +2,7 @@ package ink.ziip.hammer.hammercore.feature.nexo;
 
 import com.nexomc.libs.gui.guis.Gui;
 import com.nexomc.libs.gui.guis.GuiItem;
+import com.nexomc.nexo.api.NexoItems;
 import com.nexomc.nexo.NexoPlugin;
 import com.nexomc.nexo.items.ItemBuilder;
 import com.nexomc.nexo.recipes.CustomCookingRecipe;
@@ -44,6 +45,17 @@ final class NexoCatalogRecipeView {
     }
 
     void populate(Gui gui) {
+        if (recipe instanceof NexoFabricLoom.Trade trade) {
+            var inputs = trade.tradeInputs();
+            gui.setItem(11, new GuiItem(inputs.get(0)));
+            gui.setItem(12, new GuiItem(inputs.get(1)));
+            var loom = NexoItems.itemFromId(NexoFabricLoom.MACHINE);
+            var station = loom == null ? new ItemBuilder(Material.LOOM) : new ItemBuilder(loom);
+            gui.setItem(24, new GuiItem(station.displayName(Component.text("超级织布机兑换", NamedTextColor.YELLOW))
+                    .lore(Component.text("右键打开已放置的织布机，在交易列表中选择面料。", NamedTextColor.GRAY)).build()));
+            gui.setItem(26, new GuiItem(trade.getResult().clone()));
+            return;
+        }
         var station = stationFor(recipe.getRecipeType());
         if (recipe instanceof CustomCookingRecipe cooking) {
             int input = customLayout ? 19 : 22;

@@ -12,6 +12,7 @@ import java.util.logging.Level;
 public final class NexoIntegration {
     private final JavaPlugin core;
     private Listener furniture;
+    private Listener fabricLoom;
     private Runnable stopShiftPackets;
 
     public NexoIntegration(JavaPlugin core) {
@@ -65,6 +66,8 @@ public final class NexoIntegration {
             var catalog = new NexoRecipeCatalog(core, nexo.getDataFolder());
             furniture = new NexoFurnitureProtection();
             core.getServer().getPluginManager().registerEvents(furniture, core);
+            fabricLoom = new NexoFabricLoom(core);
+            core.getServer().getPluginManager().registerEvents(fabricLoom, core);
             command.setExecutor(catalog);
             core.getLogger().info("Nexo furniture ownership and Innova recipe catalogue enabled.");
         } catch (RuntimeException | LinkageError e) {
@@ -84,6 +87,8 @@ public final class NexoIntegration {
     private void stopGameplay() {
         if (furniture != null) HandlerList.unregisterAll(furniture);
         furniture = null;
+        if (fabricLoom != null) HandlerList.unregisterAll(fabricLoom);
+        fabricLoom = null;
     }
 
     private Plugin plugin(String name) {
