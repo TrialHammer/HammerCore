@@ -5,15 +5,16 @@ api-version: '${paper.api-version}'
 folia-supported: true
 authors: [ EterLzb ]
 description: Core plugin of TrialHammer.
-depend:
+softdepend:
   - ProtocolLib
   - PlaceholderAPI
   - floodgate
-softdepend:
   - ProjectKorra
   - BreweryX
   - CoreProtect
+  - CodFrame
   - RealisticSeasons
+  - Seasons
   - CauldronInteract
   - ElementTemperature
   - Nexo

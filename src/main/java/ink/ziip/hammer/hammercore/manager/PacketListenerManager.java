@@ -2,6 +2,7 @@ package ink.ziip.hammer.hammercore.manager;
 
 import ink.ziip.hammer.hammercore.api.listener.packetlistener.BasePacketListener;
 import ink.ziip.hammer.hammercore.api.manager.BaseManager;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.listener.packetlistener.ActionBarListener;
 import ink.ziip.hammer.hammercore.listener.packetlistener.ArchitectureItemListener;
 import ink.ziip.hammer.hammercore.listener.packetlistener.ParticleListener;
@@ -22,7 +23,7 @@ public class PacketListenerManager extends BaseManager {
     public void load() {
         actionBarListener.register();
 
-        if (ConfigManager.FLOODGATE_HIDE_PARTICLES)
+        if (ConfigManager.FLOODGATE_HIDE_PARTICLES && OptionalPlugins.enabled("floodgate"))
             particleListener.register();
 
         if (ConfigManager.UTIL_ARCHITECTURE_LORE_HIDDEN)

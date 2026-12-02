@@ -1,18 +1,11 @@
 package ink.ziip.hammer.hammercore.api.object.user;
 
-import com.comphenix.protocol.PacketType;
-import com.comphenix.protocol.ProtocolLibrary;
-import com.comphenix.protocol.ProtocolManager;
-import com.comphenix.protocol.events.PacketContainer;
-import com.comphenix.protocol.reflect.StructureModifier;
-import com.comphenix.protocol.wrappers.EnumWrappers;
-import com.comphenix.protocol.wrappers.WrappedChatComponent;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
-import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -20,7 +13,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
-import org.geysermc.floodgate.api.FloodgateApi;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.Map;
@@ -38,13 +30,9 @@ public class HammerUser {
     private final UUID playerUUID;
     private final CommandSender commandSender;
 
-    private final boolean bedrockPlayer;
-
     private Long actionBarSendingTime = System.currentTimeMillis();
     private Long messageSendingTime = System.currentTimeMillis();
 
-    private ProtocolManager protocolManager = ProtocolLibrary.getProtocolManager();
-    private FloodgateApi floodgateApi = FloodgateApi.getInstance();
     private int magicStickUsingTimes = 0;
     private Long magicStickPendingTime = 0L;
 
@@ -74,8 +62,6 @@ public class HammerUser {
         this.offlinePlayer = player;
         this.playerUUID = player.getUniqueId();
         this.commandSender = player;
-        this.bedrockPlayer = floodgateApi.isFloodgateId(this.playerUUID);
-        users.put(this.playerUUID, this);
     }
 
     private HammerUser(@NonNull OfflinePlayer offlinePlayer) {
@@ -83,8 +69,6 @@ public class HammerUser {
         this.offlinePlayer = offlinePlayer;
         this.playerUUID = offlinePlayer.getUniqueId();
         this.commandSender = offlinePlayer.isOnline() ? offlinePlayer.getPlayer() : null;
-        this.bedrockPlayer = floodgateApi.isFloodgateId(this.playerUUID);
-        users.put(this.playerUUID, this);
     }
 
     private HammerUser(@NonNull UUID uuid) {
@@ -92,38 +76,27 @@ public class HammerUser {
         this.offlinePlayer = Bukkit.getOfflinePlayer(uuid);
         this.player = offlinePlayer.isOnline() ? offlinePlayer.getPlayer() : null;
         this.commandSender = offlinePlayer.isOnline() ? offlinePlayer.getPlayer() : null;
-        this.bedrockPlayer = floodgateApi.isFloodgateId(this.playerUUID);
-        users.put(this.playerUUID, this);
     }
 
     private HammerUser(@NonNull CommandSender commandSender) {
         this.commandSender = commandSender;
-        this.player = Bukkit.getPlayer(commandSender.getName());
-        this.playerUUID = player != null ? player.getUniqueId() : null;
-        this.offlinePlayer = player != null ? Bukkit.getOfflinePlayer(playerUUID) : null;
-        this.bedrockPlayer = player != null && floodgateApi.isFloodgateId(this.playerUUID);
-        users.put(this.playerUUID, this);
+        this.player = null;
+        this.playerUUID = null;
+        this.offlinePlayer = null;
     }
 
     public static HammerUser getUser(@NonNull Player player) {
-        if (users.containsKey(player.getUniqueId())) {
-            return users.get(player.getUniqueId());
-        }
-        return new HammerUser(player);
+        return users.compute(player.getUniqueId(), (uuid, known) ->
+                known != null && known.player == player ? known : new HammerUser(player));
     }
 
     public static HammerUser getUser(@NonNull OfflinePlayer offlinePlayer) {
-        if (users.containsKey(offlinePlayer.getUniqueId())) {
-            return users.get(offlinePlayer.getUniqueId());
-        }
-        return new HammerUser(offlinePlayer);
+        if (offlinePlayer instanceof Player online) return getUser(online);
+        return users.computeIfAbsent(offlinePlayer.getUniqueId(), uuid -> new HammerUser(offlinePlayer));
     }
 
     public static HammerUser getUser(@NonNull UUID uuid) {
-        if (users.containsKey(uuid)) {
-            return users.get(uuid);
-        }
-        return new HammerUser(uuid);
+        return users.computeIfAbsent(uuid, HammerUser::new);
     }
 
     public static HammerUser getUser(@NonNull CommandSender commandSender) {
@@ -150,44 +123,32 @@ public class HammerUser {
     }
 
     public boolean isBedrockPlayer() {
-        return bedrockPlayer;
+        return OptionalPlugins.bedrock(playerUUID, false);
     }
 
     public boolean hasPermission(String name) {
         if (player == null)
-            return commandSender.hasPermission(name);
+            return commandSender != null && commandSender.hasPermission(name);
 
         return player.hasPermission(name);
     }
 
     public void sendActionBar(String content, boolean filtered) {
-        WrappedChatComponent wrappedChatComponent = WrappedChatComponent.fromLegacyText(setPlaceholders(content));
-        PacketContainer packetContainer = protocolManager.createPacket(PacketType.Play.Server.SYSTEM_CHAT);
-        StructureModifier<Integer> integers = packetContainer.getIntegers();
-        if (integers.size() == 1) {
-            integers.write(0, (int) EnumWrappers.ChatType.GAME_INFO.getId());
-        } else {
-            packetContainer.getBooleans().write(0, true);
-        }
-        packetContainer.getChatComponents().write(0, wrappedChatComponent);
-        if (filtered) {
-            packetContainer.setMeta("signed", true);
-        }
-        protocolManager.sendServerPacket(player, packetContainer);
+        if (player != null) OptionalPlugins.actionBar(player, setPlaceholders(content), filtered);
     }
 
     public void sendMessage(String content) {
         if (player == null) {
-            commandSender.sendMessage(Utils.translateColorCodes(setPlaceholders(content)));
+            if (commandSender != null) commandSender.sendMessage(setPlaceholders(content));
             return;
         }
 
-        player.sendMessage(Utils.translateColorCodes(setPlaceholders(content)));
+        player.sendMessage(setPlaceholders(content));
     }
 
     public String setPlaceholders(String content) {
         // Using offlinePlayer to avoid issues
-        return Utils.translateColorCodes(PlaceholderAPI.setPlaceholders(offlinePlayer, content));
+        return Utils.translateColorCodes(OptionalPlugins.placeholders(offlinePlayer, content));
     }
 
     public Player getTargetPlayer() {

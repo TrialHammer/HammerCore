@@ -13,7 +13,7 @@ import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.server.*;
 import net.kyori.adventure.text.Component;
-import org.geysermc.floodgate.api.FloodgateApi;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +51,7 @@ final class NexoShiftPackets extends PacketListenerAbstract {
         if (event.isCancelled() || !(event.getPacketType() instanceof PacketType.Play.Server type)) return;
         try {
             UUID uuid = event.getUser().getUUID();
-            if (uuid != null && FloodgateApi.getInstance().isFloodgatePlayer(uuid)) return;
+            if (OptionalPlugins.bedrock(uuid, true)) return;
             boolean changed = switch (type) {
                 case OPEN_WINDOW -> openWindow(event);
                 case OPEN_HORSE_WINDOW -> clearWindow(event);

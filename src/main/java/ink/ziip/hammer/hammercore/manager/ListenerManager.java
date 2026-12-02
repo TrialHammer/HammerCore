@@ -3,9 +3,13 @@ package ink.ziip.hammer.hammercore.manager;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.manager.BaseManager;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.listener.*;
-import org.bukkit.Bukkit;
-import org.bukkit.event.HandlerList;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.logging.Level;
 
 /**
  * Registers listeners based on switches and installed optional plugins.
@@ -13,6 +17,7 @@ import org.bukkit.event.HandlerList;
  * classes (and transitive plugin APIs) are never loaded when those plugins are absent.
  */
 public class ListenerManager extends BaseManager {
+    private final List<BaseListener> registered = new ArrayList<>();
 
     @Override
     public void load() {
@@ -26,6 +31,7 @@ public class ListenerManager extends BaseManager {
         }
 
         register(new ProtectionListener());
+        register(new LegacyFrameGuard());
 
         if (ConfigManager.UTIL_RESTRICT_PORTAL_RANGE) {
             register(new PortalListener());
@@ -34,15 +40,13 @@ public class ListenerManager extends BaseManager {
         // The brewery listener only depends on BreweryX. Requiring ProjectKorra
         // here meant the Meng Po soup commands were never registered on servers
         // without it, and silently did nothing.
-        if (ConfigManager.BREWERY_ENABLED
-                && Bukkit.getPluginManager().getPlugin("BreweryX") != null) {
-            register(new BreweryListener());
+        if (ConfigManager.BREWERY_ENABLED) {
+            registerOptional("BreweryX", () -> new BreweryListener());
         }
 
         if (ConfigManager.PROJECTKORRA_ENABLED
-                && Bukkit.getPluginManager().getPlugin("ProjectKorra") != null
                 && ConfigManager.PROJECTKORRA_ALL_EARTH_BINDER) {
-            register(new ProjectKorraListener());
+            registerOptional("ProjectKorra", () -> new ProjectKorraListener());
         }
 
         if (ConfigManager.UTIL_PEELING_RECOVERY) {
@@ -58,19 +62,35 @@ public class ListenerManager extends BaseManager {
             register(new AntiRaidFarmListener());
         }
         if (ConfigManager.SEASONS_ENABLED
-                && Bukkit.getPluginManager().getPlugin("RealisticSeasons") != null
-                && Bukkit.getPluginManager().getPlugin("Seasons") != null) {
-            register(new SeasonListener());
+                && OptionalPlugins.enabled("Seasons")) {
+            registerOptional("RealisticSeasons", () -> new SeasonListener());
         }
     }
 
     private void register(BaseListener listener) {
+        registered.add(listener);
         listener.register();
+    }
+
+    private void registerOptional(String name, Supplier<BaseListener> factory) {
+        if (!OptionalPlugins.enabled(name)) return;
+        BaseListener listener = null;
+        try {
+            listener = factory.get();
+            register(listener);
+        } catch (RuntimeException | LinkageError exception) {
+            if (listener != null) {
+                listener.unRegister();
+                registered.remove(listener);
+            }
+            HammerCore.getInstance().getLogger().log(Level.WARNING, "Could not enable the optional " + name + " listener", exception);
+        }
     }
 
     @Override
     public void unload() {
-        HandlerList.unregisterAll(HammerCore.getInstance());
+        registered.forEach(BaseListener::unRegister);
+        registered.clear();
     }
 
     @Override

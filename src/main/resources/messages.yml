@@ -1,5 +1,6 @@
 # All player-facing text for HammerCore.
 # Keys are grouped by subsystem and may use PlaceholderAPI placeholders.
+config-version: 1
 command:
   reload-success: "&aHammerCore 配置与语言文件已重新加载。"
   reload-failed: "&c配置重载失败：%error%"
@@ -26,6 +27,7 @@ element-temperature:
   status-details: "&7安全范围：&f%minimum%~%maximum% &7| 火：&f%fire% &7| 水：&f%water% &7| 周期：&f%interval%t &7| 已校正玩家：&f%count%"
   status-player: "&7- &f%player% &8[%element%/%season%] &7温度：&f%temperature% &7修正：&f%modifier%"
 admin:
+  talk-invalid-message: "&c只能发送普通聊天消息。"
   effect-names:
     SLOWNESS: "迟缓"
     WITHER: "凋零"
@@ -45,6 +47,7 @@ brewery:
   drinking-warning: "&7[&c&l!&7] &4&l饮酒有害健康！未成年人不宜饮酒！"
   meng-po-soup: "&7[&c&l!&7] &b玩家&f%player_name%&b去奈何桥走了一遭。"
 quick-action:
+  menu-unavailable: "&7当前服务器未启用菜单入口。"
   void-warning: "&7[&c&l!&7] &6你脚下的方块下面是空气！"
   litter-warning: "&d[拉菲] &7嗷呜～ %player% 在主城乱丢垃圾，拉菲将在 %seconds% 秒后把垃圾吃掉！"
 util:

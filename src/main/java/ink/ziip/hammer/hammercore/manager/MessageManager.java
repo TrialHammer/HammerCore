@@ -1,15 +1,8 @@
 package ink.ziip.hammer.hammercore.manager;
 
-import ink.ziip.hammer.hammercore.HammerCore;
-import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.File;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -17,7 +10,7 @@ import java.util.Map;
  * bundled in the jar acts as the default set, so no user-visible strings are
  * hardcoded in Java.
  */
-public class MessageManager extends BaseManager {
+public class MessageManager {
 
     private FileConfiguration config;
 
@@ -28,50 +21,16 @@ public class MessageManager extends BaseManager {
     public static String NO_ENTITY_WAS_TARGETED;
     public static String INVALID_CHARACTERS;
 
-    public MessageManager() {
-        config = loadFile();
-    }
-
-    @Override
-    public void load() {
-        config = loadFile();
+    public void apply(FileConfiguration candidate) {
+        config = candidate;
         loadMessages();
     }
 
-    @Override
-    public void unload() {
-    }
-
-    @Override
-    public void reload() {
-        load();
-    }
-
-    private FileConfiguration loadFile() {
-        File file = new File(HammerCore.getInstance().getDataFolder(), "messages.yml");
-        if (!file.exists()) HammerCore.getInstance().saveResource("messages.yml", false);
-        YamlConfiguration loaded = YamlConfiguration.loadConfiguration(file);
-        YamlConfiguration defaults = bundledDefaults();
-        if (defaults != null) {
-            loaded.setDefaults(defaults);
-            loaded.options().copyDefaults(true);
-        }
-        return loaded;
-    }
-
-    /**
-     * Moves legacy {@code config.yml#message.*} entries into messages.yml, keeping
-     * any text a server owner had customised. Existing messages.yml values win.
-     *
-     * @return true when legacy keys were found and removed from config.yml
-     */
-    public static boolean migrateLegacyMessages(FileConfiguration legacyConfig) {
+    /** Move recognized legacy keys while preserving explicitly customised messages.yml values. */
+    static boolean migrateLegacyMessages(FileConfiguration legacyConfig, FileConfiguration messages,
+                                         FileConfiguration bundled) {
         var section = legacyConfig.getConfigurationSection("message");
         if (section == null) return false;
-
-        File file = new File(HammerCore.getInstance().getDataFolder(), "messages.yml");
-        if (!file.exists()) HammerCore.getInstance().saveResource("messages.yml", false);
-        YamlConfiguration messages = YamlConfiguration.loadConfiguration(file);
 
         Map<String, String> mapping = Map.of(
                 "no-permission", "command.no-permission",
@@ -83,45 +42,18 @@ public class MessageManager extends BaseManager {
         // A legacy config.yml value is a real server-owner setting; a messages.yml
         // entry that still equals the bundled default is only a default. Prefer the
         // legacy value, but never overwrite text the owner already customised.
-        YamlConfiguration bundled = bundledResource();
         boolean dirty = false;
         for (var entry : mapping.entrySet()) {
-            String legacyValue = section.getString(entry.getKey());
-            if (legacyValue == null) continue;
-            String current = messages.getString(entry.getValue());
-            String defaultText = bundled == null ? null : bundled.getString(entry.getValue());
-            if (current == null || current.equals(defaultText)) {
-                messages.set(entry.getValue(), legacyValue);
-                dirty = true;
-            }
+            if (!(section.get(entry.getKey()) instanceof String legacyValue)) continue;
+            String target = entry.getValue();
+            String current = messages.getString(target);
+            String defaultText = bundled.getString(target);
+            if (current == null || current.equals(defaultText)) messages.set(target, legacyValue);
+            section.set(entry.getKey(), null);
+            dirty = true;
         }
-        if (dirty) {
-            try {
-                messages.save(file);
-            } catch (Exception ignored) {
-            }
-        }
-
-        legacyConfig.set("message", null);
-        return true;
-    }
-
-    private static YamlConfiguration bundledResource() {
-        try (InputStream stream = HammerCore.getInstance().getResource("messages.yml")) {
-            if (stream == null) return null;
-            return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        } catch (Exception exception) {
-            return null;
-        }
-    }
-
-    private YamlConfiguration bundledDefaults() {
-        try (InputStream stream = HammerCore.getInstance().getResource("messages.yml")) {
-            if (stream == null) return null;
-            return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        } catch (Exception exception) {
-            return null;
-        }
+        if (dirty && section.getKeys(false).isEmpty()) legacyConfig.set("message", null);
+        return dirty;
     }
 
     private void loadMessages() {

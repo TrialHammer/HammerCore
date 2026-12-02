@@ -3,9 +3,9 @@ package ink.ziip.hammer.hammercore.listener;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
+import ink.ziip.hammer.hammercore.api.util.QuickCommands;
 import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
-import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -27,40 +27,27 @@ import static ink.ziip.hammer.hammercore.manager.ConfigManager.UTIL_DISABLE_ELYT
 
 public class QuickActionListener extends BaseListener {
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerSwapItemToOpenMenu(PlayerSwapHandItemsEvent event) {
         if (!ConfigManager.QUICK_SWAP_HAND_MENU) return;
         Player player = event.getPlayer();
         if (!player.isSneaking()) return;
-        event.setCancelled(true);
-        openMenu(player);
+        if (QuickCommands.openMenu(player)) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDropItemToToggleBend(PlayerDropItemEvent event) {
         if (!ConfigManager.QUICK_DROP_TOGGLE_BENDING) return;
         Player player = event.getPlayer();
         if (!player.isSneaking()) return;
-        event.setCancelled(true);
-        if (ConfigManager.QUICK_BEND_TOGGLE_COMMAND != null && !ConfigManager.QUICK_BEND_TOGGLE_COMMAND.isBlank()) {
-            player.performCommand(ConfigManager.QUICK_BEND_TOGGLE_COMMAND);
-        }
+        if (QuickCommands.toggleBending(player)) event.setCancelled(true);
     }
 
     @EventHandler
     public void onPlayerInteractWithMenu(PlayerInteractEvent event) {
         if (!ConfigManager.QUICK_CLOCK_MENU || event.getAction() != Action.RIGHT_CLICK_AIR) return;
         if (event.getItem() == null || event.getItem().getType() != ConfigManager.QUICK_CLOCK_MATERIAL) return;
-        openMenu(event.getPlayer());
-    }
-
-    private void openMenu(Player player) {
-        String commandToRun = player.hasPermission(ConfigManager.QUICK_MENU_PERMISSION)
-                ? ConfigManager.QUICK_MENU_COMMAND
-                : ConfigManager.QUICK_FALLBACK_MENU_COMMAND;
-        if (commandToRun != null && !commandToRun.isBlank()) {
-            player.performCommand(commandToRun);
-        }
+        QuickCommands.openMenu(event.getPlayer());
     }
 
     @EventHandler
@@ -80,24 +67,25 @@ public class QuickActionListener extends BaseListener {
         Scheduler.runEntityLater(HammerCore.getInstance(), player, () -> {
             player.spigot().respawn();
             if (ConfigManager.UTIL_AUTO_RESPAWN_LOCATION.getWorld() != null) {
-                player.teleport(ConfigManager.UTIL_AUTO_RESPAWN_LOCATION);
+                player.teleportAsync(ConfigManager.UTIL_AUTO_RESPAWN_LOCATION);
             }
         }, ConfigManager.UTIL_AUTO_RESPAWN_DELAY_TICKS);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerInteractItemFrameToTeleport(PlayerInteractEntityEvent event) {
         if (!ConfigManager.SOUVENIR_ENABLED) return;
         if (!(event.getRightClicked() instanceof ItemFrame itemFrame) || !event.getPlayer().isSneaking()) return;
+        if (itemFrame.getItem().getType() != ConfigManager.SOUVENIR_MAP_MATERIAL) return;
         ItemMeta itemMeta = itemFrame.getItem().getItemMeta();
         if (itemMeta == null || !itemMeta.hasLore()) return;
 
         for (String lore : itemMeta.getLore()) {
-            if (!java.util.regex.Pattern.matches(ConfigManager.SOUVENIR_TELEPORT_PATTERN, ChatColor.stripColor(lore))) continue;
-            String warp = ChatColor.stripColor(lore).replaceAll("\\[[0-9]{3}-", "").replaceAll("]", "");
-            Bukkit.getServer().dispatchCommand(Bukkit.getConsoleSender(), ConfigManager.SOUVENIR_WARP_COMMAND
-                    .replace("%warp%", warp)
-                    .replace("%player%", event.getPlayer().getName()));
+            String text = ChatColor.stripColor(lore);
+            if (text == null || !java.util.regex.Pattern.matches(ConfigManager.SOUVENIR_TELEPORT_PATTERN, text)) continue;
+            String command = QuickCommands.souvenirWarp(text, ConfigManager.SOUVENIR_WARP_COMMAND, event.getPlayer().getName());
+            if (command == null) continue;
+            Scheduler.runGlobal(HammerCore.getInstance(), () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
             event.setCancelled(true);
             return;
         }
@@ -115,7 +103,7 @@ public class QuickActionListener extends BaseListener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDropItemsInSpawn(PlayerDropItemEvent event) {
         if (!ConfigManager.SPAWN_LITTER_ENABLED) return;
         Player player = event.getPlayer();

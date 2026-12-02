@@ -1,7 +1,5 @@
 package ink.ziip.hammer.hammercore.manager;
 
-import ink.ziip.hammer.hammercore.HammerCore;
-import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -11,9 +9,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
-public class ConfigManager extends BaseManager {
+public class ConfigManager {
 
     private FileConfiguration config;
 
@@ -149,21 +146,8 @@ public class ConfigManager extends BaseManager {
     public static int VILLAGER_RESTORE_DEFAULT_RADIUS;
     public static int VILLAGER_RESTORE_MAX_RADIUS;
 
-    public ConfigManager() {
-        config = HammerCore.getInstance().getConfig();
-    }
-
-    @Override public void load() { loadConfig(); }
-    @Override public void unload() { }
-    @Override public void reload() {
-        HammerCore.getInstance().reloadConfig();
-        // reloadConfig() swaps JavaPlugin#getConfig(), so refresh our reference.
-        config = HammerCore.getInstance().getConfig();
-        loadConfig();
-    }
-
-    private void loadConfig() {
-        migrateLegacyConfig();
+    public void apply(FileConfiguration candidate) {
+        config = candidate;
         SETTINGS_ENABLED = config.getBoolean("settings.enabled", true);
         SETTINGS_DEBUG = config.getBoolean("settings.debug", false);
         INFO_BAR_ENABLED = config.getBoolean("info-bar.enabled", true);
@@ -301,7 +285,8 @@ public class ConfigManager extends BaseManager {
         VILLAGER_RESTORE_DEFAULT_RADIUS = config.getInt("villager-restore.default-radius", 50);
         VILLAGER_RESTORE_MAX_RADIUS = config.getInt("villager-restore.max-radius", 50);
 
-        World world = Bukkit.getWorld(Objects.requireNonNull(config.getString("util.auto-respawn.location.world")));
+        String worldName = config.getString("util.auto-respawn.location.world");
+        World world = worldName == null || worldName.isBlank() ? null : Bukkit.getWorld(worldName);
         UTIL_AUTO_RESPAWN_LOCATION = new Location(world,
                 config.getDouble("util.auto-respawn.location.x"),
                 config.getDouble("util.auto-respawn.location.y"),
@@ -310,11 +295,7 @@ public class ConfigManager extends BaseManager {
                 (float) config.getDouble("util.auto-respawn.location.pitch"));
     }
 
-    private void migrateLegacyConfig() {
-        // Snapshot the keys actually present in the file before defaults are merged.
-        var existingKeys = new java.util.HashSet<>(config.getKeys(true));
-        boolean changed = false;
-
+    static void migrateLegacyConfig(FileConfiguration config) {
         // v3/v4 -> v5: normalize legacy list/boolean shapes.
         if (config.isList("world-protection.anti-explosion")) {
             var worlds = config.getStringList("world-protection.anti-explosion");
@@ -322,14 +303,12 @@ public class ConfigManager extends BaseManager {
             config.set("world-protection.anti-explosion.enabled", true);
             config.set("world-protection.anti-explosion.only-creepers", true);
             config.set("world-protection.anti-explosion.worlds", worlds);
-            changed = true;
         }
         if (config.isList("world-protection.anti-griefing")) {
             var worlds = config.getStringList("world-protection.anti-griefing");
             config.set("world-protection.anti-griefing", null);
             config.set("world-protection.anti-griefing.enabled", true);
             config.set("world-protection.anti-griefing.worlds", worlds);
-            changed = true;
         }
         if (config.isBoolean("util.peeling-recovery")) {
             boolean enabled = config.getBoolean("util.peeling-recovery");
@@ -337,7 +316,6 @@ public class ConfigManager extends BaseManager {
             config.set("util.peeling-recovery.enabled", enabled);
             config.set("util.peeling-recovery.retention-millis", 300000L);
             config.set("util.peeling-recovery.cleanup-interval-ticks", 12000);
-            changed = true;
         }
         if (config.isBoolean("util.restrict-portal-range")) {
             boolean enabled = config.getBoolean("util.restrict-portal-range");
@@ -350,44 +328,19 @@ public class ConfigManager extends BaseManager {
             config.set("util.restrict-portal-range.max-y", 320);
             config.set("util.restrict-portal-range.min-z", -1000);
             config.set("util.restrict-portal-range.max-z", 1000);
-            changed = true;
         }
 
         // v5: Spartan support removed.
         if (config.contains("floodgate.bypass-spartan-for-bedrock")) {
             config.set("floodgate.bypass-spartan-for-bedrock", null);
-            changed = true;
         }
 
         // v6: item-frame locking moved to CodFrame, which also imports the legacy
         // hammercore:owneruuid / hammercore:ownerusername frame data on load.
         if (config.contains("item-frame-lock")) {
             config.set("item-frame-lock", null);
-            changed = true;
         }
 
-        // v5: player-visible messages moved from config.yml#message into messages.yml.
-        if (MessageManager.migrateLegacyMessages(config)) {
-            changed = true;
-        }
-
-        // v7: port anti raid farm (anti-raid-farm.*) and AntiVillagerLag's
-        // villager restore command (villager-restore.*).
-        // v8: match BreweryX recipes by recipes.yml id as well as display name.
-        // v9: add cauldron-interact.* and element-temperature.*.
-        int version = config.getInt("settings.version", 0);
-        if (version < 9) {
-            config.set("settings.version", 9);
-            changed = true;
-        }
-
-        // Merge any keys that are missing from an older config.yml so the file
-        // is fully upgraded (values already in the file always win).
-        config.options().copyDefaults(true);
-        boolean defaultsAdded = !new java.util.HashSet<>(config.getKeys(true)).equals(existingKeys);
-        if (changed || defaultsAdded) {
-            HammerCore.getInstance().saveConfig();
-        }
     }
 
     public static long magicStickCooldownMillis() { return MAGIC_STICK_COOLDOWN_MILLIS; }

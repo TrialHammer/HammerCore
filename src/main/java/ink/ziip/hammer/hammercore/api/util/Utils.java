@@ -59,7 +59,7 @@ public class Utils {
         list.forEach(
                 content -> {
                     String[] splits = content.split(":", 2);
-                    map.put(splits[0], splits[1]);
+                    if (splits.length == 2 && !splits[0].isBlank()) map.put(splits[0], splits[1]);
                 });
 
         return map;

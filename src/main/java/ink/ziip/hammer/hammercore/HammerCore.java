@@ -2,10 +2,15 @@ package ink.ziip.hammer.hammercore;
 
 import ink.ziip.hammer.hammercore.api.object.location.WoodLocation;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
+import ink.ziip.hammer.hammercore.api.manager.BaseManager;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.feature.nexo.NexoIntegration;
 import ink.ziip.hammer.hammercore.manager.*;
-import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.function.Supplier;
+import java.util.logging.Level;
 
 public final class HammerCore extends JavaPlugin {
 
@@ -13,12 +18,13 @@ public final class HammerCore extends JavaPlugin {
     private ConfigManager configManager;
     private MessageManager messageManager;
     private CommandManager commandManager;
-    private PacketListenerManager packetListenerManager;
-    private PlaceholderExpansionManager placeholderExpansionManager;
+    private BaseManager packetListenerManager;
+    private BaseManager placeholderExpansionManager;
     private TaskManager taskManager;
     private ListenerManager listenerManager;
     private FeatureManager featureManager;
     private NexoIntegration nexoIntegration;
+    private volatile CoreConfiguration configuration;
 
     public HammerCore() {
         instance = this;
@@ -26,19 +32,10 @@ public final class HammerCore extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) {
-            getLogger().warning("Could not find PlaceholderAPI; disabling HammerCore.");
-            Bukkit.getPluginManager().disablePlugin(this);
-            return;
-        }
-
         // Configuration and messages are always loaded so /hammercore reload can recover a disabled plugin.
         configManager = new ConfigManager();
-        configManager.load();
         messageManager = new MessageManager();
-        messageManager.load();
+        loadConfiguration();
         featureManager = new FeatureManager(this);
 
         commandManager = new CommandManager();
@@ -52,18 +49,7 @@ public final class HammerCore extends JavaPlugin {
             return;
         }
 
-        placeholderExpansionManager = new PlaceholderExpansionManager();
-        placeholderExpansionManager.load();
-
-        packetListenerManager = new PacketListenerManager();
-        packetListenerManager.load();
-
-        taskManager = new TaskManager();
-        taskManager.load();
-
-        listenerManager = new ListenerManager();
-        listenerManager.load();
-        featureManager.load();
+        startFeatures();
     }
 
     @Override
@@ -72,11 +58,9 @@ public final class HammerCore extends JavaPlugin {
         if (featureManager != null) featureManager.unload();
         if (listenerManager != null) listenerManager.unload();
         if (taskManager != null) taskManager.unload();
-        if (packetListenerManager != null) packetListenerManager.unload();
-        if (placeholderExpansionManager != null) placeholderExpansionManager.unload();
+        stopOptional("ProtocolLib", packetListenerManager);
+        stopOptional("PlaceholderAPI", placeholderExpansionManager);
         if (commandManager != null) commandManager.unload();
-        if (messageManager != null) messageManager.unload();
-        if (configManager != null) configManager.unload();
 
         HammerUser.cleanHammerUsers();
         WoodLocation.cleanWoods();
@@ -98,45 +82,72 @@ public final class HammerCore extends JavaPlugin {
         return featureManager;
     }
 
+    @Override
+    public FileConfiguration getConfig() {
+        CoreConfiguration current = configuration;
+        return current == null ? super.getConfig() : current.settings();
+    }
+
+    private void loadConfiguration() {
+        CoreConfiguration candidate = CoreConfiguration.load(this);
+        configManager.apply(candidate.settings());
+        messageManager.apply(candidate.messages());
+        configuration = candidate;
+    }
+
     /** Reloads YAML, messages, permissions and re-registers listeners and tasks. */
-    public void reloadRuntimeConfiguration() {
-        configManager.reload();
-        messageManager.reload();
+    public synchronized void reloadRuntimeConfiguration() {
+        loadConfiguration();
         featureManager.unload();
+        if (listenerManager != null) listenerManager.unload();
+        if (taskManager != null) taskManager.unload();
+        stopOptional("ProtocolLib", packetListenerManager);
+        stopOptional("PlaceholderAPI", placeholderExpansionManager);
+        packetListenerManager = null;
+        placeholderExpansionManager = null;
         nexoIntegration.refreshGameplay();
 
         if (!Boolean.TRUE.equals(ConfigManager.SETTINGS_ENABLED)) {
-            if (listenerManager != null) {
-                listenerManager.unload();
-                listenerManager = null;
-            }
-            if (taskManager != null) {
-                taskManager.unload();
-                taskManager = null;
-            }
             getLogger().info("HammerCore features are disabled via settings.enabled.");
             return;
         }
 
-        if (placeholderExpansionManager == null) {
-            placeholderExpansionManager = new PlaceholderExpansionManager();
-            placeholderExpansionManager.load();
-        }
-        if (packetListenerManager == null) {
-            packetListenerManager = new PacketListenerManager();
-            packetListenerManager.load();
-        }
-        if (taskManager == null) {
-            taskManager = new TaskManager();
-        }
-        taskManager.reload();
-        if (listenerManager == null) {
-            listenerManager = new ListenerManager();
-        }
-        listenerManager.reload();
-        featureManager.load();
+        startFeatures();
         if (ConfigManager.SETTINGS_DEBUG) {
             getLogger().info("Reloaded HammerCore configuration and messages.");
+        }
+    }
+
+    private void startFeatures() {
+        placeholderExpansionManager = startOptional("PlaceholderAPI", () -> new PlaceholderExpansionManager());
+        packetListenerManager = startOptional("ProtocolLib", () -> new PacketListenerManager());
+        if (taskManager == null) taskManager = new TaskManager();
+        taskManager.load();
+        if (listenerManager == null) listenerManager = new ListenerManager();
+        listenerManager.load();
+        featureManager.load();
+    }
+
+    private BaseManager startOptional(String name, Supplier<BaseManager> factory) {
+        if (!OptionalPlugins.enabled(name)) return null;
+        BaseManager manager = null;
+        try {
+            manager = factory.get();
+            manager.load();
+            return manager;
+        } catch (RuntimeException | LinkageError exception) {
+            stopOptional(name, manager);
+            getLogger().log(Level.WARNING, "Could not enable the optional " + name + " integration", exception);
+            return null;
+        }
+    }
+
+    private void stopOptional(String name, BaseManager manager) {
+        if (manager == null) return;
+        try {
+            manager.unload();
+        } catch (RuntimeException | LinkageError exception) {
+            getLogger().log(Level.WARNING, "Could not clean up the optional " + name + " integration", exception);
         }
     }
 }

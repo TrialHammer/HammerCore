@@ -3,11 +3,11 @@ package ink.ziip.hammer.hammercore.command.sub;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.command.BaseSubCommand;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
+import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import net.coreprotect.CoreProtect;
-import net.coreprotect.CoreProtectAPI;
 import net.coreprotect.listener.player.PlayerDropItemListener;
 import org.bukkit.*;
 import org.bukkit.command.Command;
@@ -25,23 +25,6 @@ import java.util.*;
 
 public class AdminCommand extends BaseSubCommand {
 
-    /** Resolved lazily so CoreProtect remains a true optional dependency. */
-    private static CoreProtectAPI coreProtectAPI;
-    private static boolean coreProtectResolved;
-
-    private static CoreProtectAPI coreProtectApi() {
-        if (!coreProtectResolved) {
-            coreProtectResolved = true;
-            try {
-                if (Bukkit.getPluginManager().getPlugin("CoreProtect") != null) {
-                    coreProtectAPI = CoreProtect.getInstance().getAPI();
-                }
-            } catch (Throwable ignored) {
-                coreProtectAPI = null;
-            }
-        }
-        return coreProtectAPI;
-    }
     private final String[] commandList = {"talk", "give-random-effect", "give-levitation-effect", "remove-main-hand", "sonic-boom"};
 
     public AdminCommand() { super("admin"); }
@@ -49,12 +32,23 @@ public class AdminCommand extends BaseSubCommand {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (args.length < 1) return true;
-        if (args[0].equals("talk") && args.length == 3) {
-            Player player = Bukkit.getPlayer(args[1]);
-            if (player != null) player.chat(args[2]);
+        String action = args[0].toLowerCase(Locale.ROOT);
+        if (!Arrays.asList(commandList).contains(action)) return true;
+        if (!sender.hasPermission("hammercore.admin." + action)) {
+            HammerCore.getInstance().getMessageManager().send(sender, "command.no-permission", Map.of());
             return true;
         }
-        if (args[0].equals("give-random-effect") && args.length == 2) {
+        if (action.equals("talk") && args.length >= 3) {
+            Player player = Bukkit.getPlayerExact(args[1]);
+            String text = String.join(" ", Arrays.copyOfRange(args, 2, args.length)).strip();
+            if (text.startsWith("/") || text.isBlank() || text.codePoints().anyMatch(Character::isISOControl)) {
+                HammerCore.getInstance().getMessageManager().send(sender, "admin.talk-invalid-message", Map.of());
+            } else if (player != null) {
+                player.getScheduler().run(HammerCore.getInstance(), task -> player.chat(text), null);
+            }
+            return true;
+        }
+        if (action.equals("give-random-effect") && args.length == 2) {
             Player player = Bukkit.getPlayer(args[1]);
             if (player != null) {
                 HammerUser hammerUser = HammerUser.getUser(player);
@@ -78,7 +72,7 @@ public class AdminCommand extends BaseSubCommand {
             }
             return true;
         }
-        if (args[0].equals("remove-main-hand") && args.length == 2) {
+        if (action.equals("remove-main-hand") && args.length == 2) {
             Player player = Bukkit.getPlayer(args[1]);
             if (player != null) {
                 Player target = HammerUser.getUser(player).getTargetPlayer();
@@ -91,23 +85,22 @@ public class AdminCommand extends BaseSubCommand {
                         if (target.getLocation().getWorld() != null) {
                             Location dropLocation = target.getLocation().add(random.nextInt(1, 3), 1, random.nextInt(1, 3));
                             target.getLocation().getWorld().dropItem(dropLocation, newItemStack);
-                            CoreProtectAPI coreProtect = coreProtectApi();
-                            if (coreProtect != null) {
+                            if (OptionalPlugins.enabled("CoreProtect")) {
                                 try {
-                                    PlayerDropItemListener.playerDropItem(dropLocation, target.getName(), newItemStack);
-                                } catch (Throwable ignored) {
+                                    CoreProtectLogging.itemDrop(dropLocation, target.getName(), newItemStack);
+                                } catch (RuntimeException | LinkageError ignored) {
                                     // CoreProtect logging is best-effort.
                                 }
                             }
                         }
                         String disarmed = HammerCore.getInstance().getMessageManager().raw("admin.disarmed");
-                        if (disarmed != null) player.chat(disarmed);
+                        if (disarmed != null) player.sendMessage(disarmed);
                     }
                 }
             }
             return true;
         }
-        if (args[0].equals("sonic-boom") && args.length == 2) {
+        if (action.equals("sonic-boom") && args.length == 2) {
             Player player = Bukkit.getPlayer(args[1]);
             if (player != null) {
                 Snowball snowball = player.launchProjectile(Snowball.class);
@@ -128,14 +121,14 @@ public class AdminCommand extends BaseSubCommand {
             }
             return true;
         }
-        if (args[0].equals("give-levitation-effect") && args.length == 2) {
+        if (action.equals("give-levitation-effect") && args.length == 2) {
             Player player = Bukkit.getPlayer(args[1]);
             if (player != null) {
                 Player target = HammerUser.getUser(player).getTargetPlayer();
                 if (target != null) {
                     target.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, ConfigManager.LEVITATION_DURATION_TICKS, ConfigManager.LEVITATION_AMPLIFIER));
                     String levitated = HammerCore.getInstance().getMessageManager().raw("admin.levitated");
-                    if (levitated != null) player.chat(levitated);
+                    if (levitated != null) player.sendMessage(levitated);
                 }
             }
             return true;
@@ -148,10 +141,21 @@ public class AdminCommand extends BaseSubCommand {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
             List<String> returnList = new ArrayList<>(Arrays.asList(commandList));
-            returnList.removeIf(s -> !s.startsWith(args[0]));
+            returnList.removeIf(s -> !s.startsWith(args[0]) || !sender.hasPermission("hammercore.admin." + s));
             return returnList;
         }
-        if (args[0].equals("talk") && args.length == 2) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-        return Collections.singletonList("");
+        if (args.length == 2 && args[0].equalsIgnoreCase("talk") && sender.hasPermission("hammercore.admin.talk")) {
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        }
+        return List.of();
+    }
+
+    private static final class CoreProtectLogging {
+        static void itemDrop(Location location, String player, ItemStack item) {
+            var coreProtect = CoreProtect.getInstance();
+            if (coreProtect != null && coreProtect.getAPI().isEnabled()) {
+                PlayerDropItemListener.playerDropItem(location, player, item);
+            }
+        }
     }
 }

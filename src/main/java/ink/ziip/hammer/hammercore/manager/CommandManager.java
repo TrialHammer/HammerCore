@@ -31,8 +31,9 @@ public class CommandManager extends BaseManager {
         this.mainCommand = new MainCommand();
         this.menuCommand = new MenuCommand();
 
-        this.corePluginCommand = Bukkit.getPluginCommand("hammercore");
-        this.menuPluginCommand = Bukkit.getPluginCommand("menu");
+        var core = HammerCore.getInstance();
+        this.corePluginCommand = core.getCommand("hammercore");
+        this.menuPluginCommand = core.getCommand("menu");
     }
 
     @Override
