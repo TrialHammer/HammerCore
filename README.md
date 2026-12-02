@@ -26,9 +26,3 @@
 | `/elementtemp status` | 检查元素温度联动 | `elementtemperature.admin` |
 
 上述节点包含在 `hammercore.admin`，默认给 OP。
-
-## 从 CauldronInteract 或 ElementTemperature 切换
-
-首次安装或升级到配置 v10 时，HammerCore 会读取相邻数据目录中的已知字段。已有 HammerCore 配置优先，原文件不改动。旧插件仍在运行时不会重复启用同一功能。确认设置导入后，再停服移除被替换的独立插件 JAR。之后的重载不会反复导入。
-
-快捷动作只在对应命令可用时接管按键。菜单主命令不可用时会尝试备用命令，均不可用时照常交换副手或丢弃物品。纪念品传送点必须是一个名称，只能用字母、数字、点、下划线和连字符。
