@@ -103,6 +103,7 @@ public class ConfigManager {
 
     public static boolean MINECART_ENABLED;
     public static boolean MINECART_REMOVE_ON_LEAVE;
+    public static boolean MINECART_SPECIAL_ENABLED;
     public static boolean MINECART_ACCELERATOR_ENABLED;
     public static int MINECART_ACCELERATOR_RAILS_REQUIRED;
     public static double MINECART_BOOSTED_MAX_SPEED;
@@ -244,6 +245,7 @@ public class ConfigManager {
 
         MINECART_ENABLED = config.getBoolean("minecart.enabled", true);
         MINECART_REMOVE_ON_LEAVE = config.getBoolean("minecart.remove-on-leave", true);
+        MINECART_SPECIAL_ENABLED = config.getBoolean("minecart.special.enabled", true);
         MINECART_ACCELERATOR_ENABLED = config.getBoolean("minecart.accelerator.enabled", true);
         MINECART_ACCELERATOR_RAILS_REQUIRED = config.getInt("minecart.accelerator.rails-required", 5);
         MINECART_BOOSTED_MAX_SPEED = config.getDouble("minecart.accelerator.boosted-max-speed", 2.4);

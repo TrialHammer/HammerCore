@@ -4,6 +4,7 @@ import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
+import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCartListener;
 import ink.ziip.hammer.hammercore.listener.*;
 
 import java.util.ArrayList;
@@ -28,6 +29,9 @@ public class ListenerManager extends BaseManager {
         }
         if (ConfigManager.MINECART_ENABLED) {
             register(new MineCartListener());
+            if (ConfigManager.MINECART_SPECIAL_ENABLED) {
+                register(new SpecialMineCartListener());
+            }
         }
 
         register(new ProtectionListener());

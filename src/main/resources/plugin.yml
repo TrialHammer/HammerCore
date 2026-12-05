@@ -54,11 +54,19 @@ permissions:
       hammercore.ride: true
       hammercore.say: true
       hammercore.toggle: true
+      hammercore.minecart: true
+      hammercore.minecart.admin: true
       cauldroninteract.admin: true
       elementtemperature.admin: true
   hammercore.restorevillagers:
     description: Restores optimised villagers to their original state.
     default: true
+  hammercore.minecart:
+    description: Claims the server-issued minecart.
+    default: true
+  hammercore.minecart.admin:
+    description: Releases another player's minecart claim.
+    default: op
   innova.catalog:
     description: Browses the Innova recipe catalogue.
     default: true

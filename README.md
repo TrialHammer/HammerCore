@@ -21,6 +21,8 @@
 | 命令 | 用途 | 权限 |
 | --- | --- | --- |
 | `/hammercore status` | 查看功能状态 | `hammercore.status` |
+| `/hammercore minecart` | 领取服务器下发的专属矿车 | `hammercore.minecart` |
+| `/hammercore minecart recover` | 主手持有矿车时归还并释放领取资格 | `hammercore.minecart` |
 | `/hammercore reload` | 重读功能配置和文案 | `hammercore.reload` |
 | `/ci status` | 检查酿造联动 | `cauldroninteract.admin` |
 | `/elementtemp status` | 检查元素温度联动 | `elementtemperature.admin` |
