@@ -190,6 +190,10 @@ public class SpecialMineCartListener extends BaseListener {
      * The cart lives as an item while it is not placed, so a dropped cart that
      * burns, explodes or despawns has to release the claim as well. Without this
      * the claim would keep pointing at an item that no longer exists.
+     *
+     * <p>A hopper swallowing the cart reports the same removal as the owner
+     * picking it up, and neither has a dedicated event. Both are handled here and
+     * told apart one tick later by looking at the owner's inventory.</p>
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onItemRemoved(EntityRemoveEvent event) {
@@ -198,7 +202,6 @@ public class SpecialMineCartListener extends BaseListener {
         }
         EntityRemoveEvent.Cause cause = event.getCause();
         if (cause == EntityRemoveEvent.Cause.UNLOAD
-                || cause == EntityRemoveEvent.Cause.PICKUP
                 || cause == EntityRemoveEvent.Cause.MERGE
                 || cause == EntityRemoveEvent.Cause.PLAYER_QUIT) {
             return;
@@ -216,7 +219,9 @@ public class SpecialMineCartListener extends BaseListener {
             return;
         }
 
-        Scheduler.runEntity(HammerCore.getInstance(), owner, () -> {
+        String message = cause == EntityRemoveEvent.Cause.PICKUP
+                ? "minecart.lost-container" : "minecart.destroyed";
+        Scheduler.runEntityLater(HammerCore.getInstance(), owner, () -> {
             if (!owner.isOnline() || SpecialMineCart.holds(owner, cartId)) {
                 return;
             }
@@ -225,8 +230,8 @@ public class SpecialMineCartListener extends BaseListener {
                 return;
             }
             MineCartClaims.release(owner);
-            messages().send(owner, "minecart.destroyed", Map.of());
-        });
+            messages().send(owner, message, Map.of());
+        }, 1L);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
