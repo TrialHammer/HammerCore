@@ -5,6 +5,7 @@ import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
@@ -21,7 +22,13 @@ public class MineCartListener extends BaseListener {
     public void onVehicleLeave(EntityDismountEvent event) {
         Entity dismounted = event.getDismounted();
         Entity entity = event.getEntity();
-        if (entity instanceof Player && dismounted instanceof Minecart minecart && minecart.getPassengers().size() == 1) {
+        // Only the normal rideable minecart is auto-recovered. Special carts
+        // (chest, hopper, powered, TNT, command-block, spawner, etc.) are left
+        // untouched here.
+        if (entity instanceof Player
+                && dismounted instanceof Minecart minecart
+                && minecart.getType() == EntityType.MINECART
+                && minecart.getPassengers().size() == 1) {
             HammerUser hammerUser = HammerUser.getUser(entity);
             if (hammerUser.isRemoveMineCartOnLeaving() && ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_REMOVE_ON_LEAVE) {
                 minecart.remove();
