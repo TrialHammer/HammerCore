@@ -107,7 +107,7 @@ public class MineCartCommand extends BaseSubCommand {
             return;
         }
 
-        if (holdsCart(player, claim.cartId())) {
+        if (SpecialMineCart.holds(player, claim.cartId())) {
             messages.send(player, "minecart.move-to-main-hand", Map.of());
             return;
         }
@@ -150,19 +150,13 @@ public class MineCartCommand extends BaseSubCommand {
     private void removePlaced(MineCartClaim claim) {
         Entity entity = claim.entityId() == null ? null : Bukkit.getEntity(claim.entityId());
         if (entity instanceof Minecart cart && claim.owns(SpecialMineCart.cartIdOf(cart))) {
+            // Removing the cart ejects a rider; flag it so the dismount hook does
+            // not hand the cart back while recover is releasing the claim.
+            SpecialMineCart.markDestroyed(cart);
             // The cart may live in another region, so remove it on its own
             // scheduler instead of the command thread.
             Scheduler.runEntity(HammerCore.getInstance(), cart, cart::remove);
         }
-    }
-
-    private boolean holdsCart(Player player, String cartId) {
-        for (ItemStack item : player.getInventory().getContents()) {
-            if (item != null && cartId.equals(SpecialMineCart.cartIdOf(item))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     @Nullable

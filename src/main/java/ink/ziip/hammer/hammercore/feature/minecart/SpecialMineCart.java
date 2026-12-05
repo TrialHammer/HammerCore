@@ -39,6 +39,7 @@ public final class SpecialMineCart {
     private static final class Keys {
         private static final NamespacedKey CART_ID = new NamespacedKey(HammerCore.getInstance(), "cart_id");
         private static final NamespacedKey CART_OWNER = new NamespacedKey(HammerCore.getInstance(), "cart_owner");
+        private static final NamespacedKey CART_DESTROYED = new NamespacedKey(HammerCore.getInstance(), "cart_destroyed");
     }
 
     @Nullable
@@ -90,6 +91,42 @@ public final class SpecialMineCart {
         PersistentDataContainer data = entity.getPersistentDataContainer();
         data.set(Keys.CART_ID, PersistentDataType.STRING, cartId);
         data.set(Keys.CART_OWNER, PersistentDataType.STRING, owner.toString());
+    }
+
+    /**
+     * Flags a cart that is being removed on purpose. Removing a cart ejects its
+     * rider, and the dismount hook would otherwise hand the cart back a second
+     * time while the destroy handler is settling the claim.
+     */
+    public static void markDestroyed(Entity entity) {
+        entity.getPersistentDataContainer().set(Keys.CART_DESTROYED, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    public static boolean isDestroyed(Entity entity) {
+        return entity.getPersistentDataContainer().has(Keys.CART_DESTROYED, PersistentDataType.BYTE);
+    }
+
+    /** True when the marked cart sits anywhere in the player's inventory. */
+    public static boolean holds(Player player, String cartId) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (cartId.equals(cartIdOf(item))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Takes the marked cart out of the player's inventory; returns whether one was found. */
+    public static boolean take(Player player, String cartId) {
+        ItemStack[] contents = player.getInventory().getContents();
+        boolean removed = false;
+        for (int slot = 0; slot < contents.length; slot++) {
+            if (cartId.equals(cartIdOf(contents[slot]))) {
+                player.getInventory().setItem(slot, null);
+                removed = true;
+            }
+        }
+        return removed;
     }
 
     /** Adds the marked cart to the player's inventory, dropping whatever does not fit. */

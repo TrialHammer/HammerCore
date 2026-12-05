@@ -43,7 +43,7 @@ minecart:
   recovered-lost: "&e未找到你的专属矿车，已释放领取资格。"
   move-to-main-hand: "&c请把专属矿车拿在主手再执行回收。"
   status-none: "&7你当前没有专属矿车。"
-  status-item: "&7你的专属矿车：&f在背包中&7。"
+  status-item: "&7你的专属矿车：&f未放置&7（在背包或掉落物中）。"
   status-placed: "&7你的专属矿车：&f已放置&7。若已损毁，执行 &e/hammercore minecart recover &7释放资格。"
   pickup-denied: "&c这不是你的专属矿车。"
   destroyed: "&c你的专属矿车已损毁，可以重新领取。"

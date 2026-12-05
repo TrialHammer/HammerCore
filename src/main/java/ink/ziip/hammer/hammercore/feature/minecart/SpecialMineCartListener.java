@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Tag;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -17,6 +18,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
@@ -129,6 +131,7 @@ public class SpecialMineCartListener extends BaseListener {
         // Cancel first: letting the vanilla destroy run would drop an unmarked
         // minecart, which both breaks the marker chain and pays the cart out.
         event.setCancelled(true);
+        SpecialMineCart.markDestroyed(cart);
         cart.remove();
 
         if (!live) {
@@ -141,31 +144,89 @@ public class SpecialMineCartListener extends BaseListener {
 
         Player online = owner.getPlayer();
         if (byPlayer) {
-            if (online != null) {
-                // The owner may sit in another region: touch their inventory and
-                // player data on their own scheduler.
-                Scheduler.runEntity(HammerCore.getInstance(), online, () -> {
-                    if (!online.isOnline()) {
-                        // Disconnected between the hit and this task: leave the
-                        // claim alone, recover will clear it later.
-                        return;
-                    }
-                    SpecialMineCart.giveOrDrop(online, cartId, ownerId);
-                    MineCartClaims.markItem(online, claim);
-                });
-            } else {
-                SpecialMineCart.dropAt(location, cartId, ownerId);
+            // Breaking a minecart is how players pick it up in vanilla. Only a
+            // cart that is still placed may be paid out; one already handed back
+            // as an item would otherwise be duplicated.
+            if (!claim.placed()) {
+                return;
             }
+            if (online == null) {
+                SpecialMineCart.dropAt(location, cartId, ownerId);
+                return;
+            }
+            // The owner may sit in another region: touch their inventory and
+            // player data on their own scheduler.
+            Scheduler.runEntity(HammerCore.getInstance(), online, () -> {
+                if (!online.isOnline()) {
+                    // Disconnected between the hit and this task: leave the
+                    // claim alone, recover will clear it later.
+                    return;
+                }
+                SpecialMineCart.giveOrDrop(online, cartId, ownerId);
+                MineCartClaims.markItem(online, claim);
+            });
             return;
         }
 
         // Environmental damage: the cart is gone and nothing is paid out.
         if (online != null) {
             Scheduler.runEntity(HammerCore.getInstance(), online, () -> {
+                MineCartClaim current = MineCartClaims.claimOf(online);
+                if (current == null || !current.owns(cartId)) {
+                    return;
+                }
+                if (!current.placed()) {
+                    // The dismount hook handed the item back before this event
+                    // ran; the cart is still destroyed, so take it away again.
+                    SpecialMineCart.take(online, cartId);
+                }
                 MineCartClaims.release(online);
                 messages().send(online, "minecart.destroyed", Map.of());
             });
         }
+    }
+
+    /**
+     * The cart lives as an item while it is not placed, so a dropped cart that
+     * burns, explodes or despawns has to release the claim as well. Without this
+     * the claim would keep pointing at an item that no longer exists.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onItemRemoved(EntityRemoveEvent event) {
+        if (!(event.getEntity() instanceof Item dropped)) {
+            return;
+        }
+        EntityRemoveEvent.Cause cause = event.getCause();
+        if (cause == EntityRemoveEvent.Cause.UNLOAD
+                || cause == EntityRemoveEvent.Cause.PICKUP
+                || cause == EntityRemoveEvent.Cause.MERGE
+                || cause == EntityRemoveEvent.Cause.PLAYER_QUIT) {
+            return;
+        }
+
+        ItemStack stack = dropped.getItemStack();
+        String cartId = SpecialMineCart.cartIdOf(stack);
+        if (cartId == null) {
+            return;
+        }
+        UUID ownerId = SpecialMineCart.ownerOf(stack);
+        Player owner = ownerId == null ? null : Bukkit.getPlayer(ownerId);
+        if (owner == null) {
+            // Offline player data is read-only; recover clears the stale claim.
+            return;
+        }
+
+        Scheduler.runEntity(HammerCore.getInstance(), owner, () -> {
+            if (!owner.isOnline() || SpecialMineCart.holds(owner, cartId)) {
+                return;
+            }
+            MineCartClaim claim = MineCartClaims.claimOf(owner);
+            if (claim == null || claim.placed() || !claim.owns(cartId)) {
+                return;
+            }
+            MineCartClaims.release(owner);
+            messages().send(owner, "minecart.destroyed", Map.of());
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
