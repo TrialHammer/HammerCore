@@ -3,6 +3,7 @@ package ink.ziip.hammer.hammercore.feature.minecart;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.util.Scheduler;
+import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -19,6 +20,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
@@ -245,10 +247,27 @@ public class SpecialMineCartListener extends BaseListener {
                 return;
             }
             event.setCancelled(true);
-            notice(player);
+            deny(player, "minecart.pickup-denied");
             return;
         }
         event.setCancelled(true);
+    }
+
+    /**
+     * An issued cart is bound to its owner, so dropping it is blocked unless the
+     * server explicitly allows it. Keeping the cart in the inventory is also what
+     * keeps it away from hoppers, which have no pickup event to hook.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        if (ConfigManager.MINECART_SPECIAL_ALLOW_DROP) {
+            return;
+        }
+        if (SpecialMineCart.cartIdOf(event.getItemDrop().getItemStack()) == null) {
+            return;
+        }
+        event.setCancelled(true);
+        deny(event.getPlayer(), "minecart.drop-denied");
     }
 
     @EventHandler
@@ -258,14 +277,15 @@ public class SpecialMineCartListener extends BaseListener {
         lastNotice.remove(playerId);
     }
 
-    private void notice(Player player) {
+    /** Sends a denial message at most once per cooldown so holding a key cannot spam chat. */
+    private void deny(Player player, String message) {
         long now = System.currentTimeMillis();
         Long previous = lastNotice.get(player.getUniqueId());
         if (previous != null && now - previous < NOTICE_COOLDOWN_MILLIS) {
             return;
         }
         lastNotice.put(player.getUniqueId(), now);
-        messages().send(player, "minecart.pickup-denied", Map.of());
+        messages().send(player, message, Map.of());
     }
 
     @Nullable

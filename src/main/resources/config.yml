@@ -1,7 +1,7 @@
 # HammerCore 1.4.0 for Paper 26.3
 # Every runtime switch/tunable is grouped here. Player-facing text lives in messages.yml.
 settings:
-  version: 11
+  version: 12
   enabled: true
   debug: false
 
@@ -249,6 +249,8 @@ minecart:
   # 服务器下发的专属矿车。每名玩家同时只能持有一辆，回收或损毁后才能再领。
   special:
     enabled: true
+    # 是否允许玩家把专属矿车丢到地上。关闭时只能通过 recover 归还。
+    allow-drop: false
   accelerator:
     enabled: true
     rails-required: 5
