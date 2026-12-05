@@ -1,5 +1,6 @@
 package ink.ziip.hammer.hammercore.listener;
 
+import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
 import ink.ziip.hammer.hammercore.feature.minecart.MineCartClaim;
@@ -20,6 +21,7 @@ import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Map;
 import java.util.UUID;
 
 public class MineCartListener extends BaseListener {
@@ -61,8 +63,13 @@ public class MineCartListener extends BaseListener {
                 if (!live) {
                     entity.getWorld().dropItem(entity.getLocation(), new ItemStack(Material.MINECART));
                 } else if (owner.equals(player.getUniqueId())) {
-                    SpecialMineCart.giveOrDrop(player, cartId, owner);
+                    boolean dropped = SpecialMineCart.giveOrDrop(player, cartId, owner);
                     MineCartClaims.markItem(player, claim);
+                    if (dropped) {
+                        // At speed the cart lands behind the rider, so say it out loud.
+                        HammerCore.getInstance().getMessageManager()
+                                .send(player, "minecart.inventory-full-dropped", Map.of());
+                    }
                 } else {
                     // Somebody else rode it: leave the cart bound to its owner.
                     SpecialMineCart.dropAt(cartLocation, cartId, owner);

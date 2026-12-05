@@ -6,6 +6,7 @@ import ink.ziip.hammer.hammercore.api.util.Scheduler;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -111,6 +112,12 @@ public class SpecialMineCartListener extends BaseListener {
         }
         SpecialMineCart.stamp(cart, claim.cartId(), player.getUniqueId());
         MineCartClaims.markPlaced(player, claim, cart);
+
+        if (player.getGameMode() == GameMode.CREATIVE) {
+            // Creative does not consume the placed item, so the cart now exists
+            // twice. Harmless for an operator, but worth saying out loud.
+            notice(player, "minecart.creative-place-warning");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -164,7 +171,9 @@ public class SpecialMineCartListener extends BaseListener {
                     // claim alone, recover will clear it later.
                     return;
                 }
-                SpecialMineCart.giveOrDrop(online, cartId, ownerId);
+                if (SpecialMineCart.giveOrDrop(online, cartId, ownerId)) {
+                    messages().send(online, "minecart.inventory-full-dropped", Map.of());
+                }
                 MineCartClaims.markItem(online, claim);
             });
             return;
@@ -247,7 +256,7 @@ public class SpecialMineCartListener extends BaseListener {
                 return;
             }
             event.setCancelled(true);
-            deny(player, "minecart.pickup-denied");
+            notice(player, "minecart.pickup-denied");
             return;
         }
         event.setCancelled(true);
@@ -267,7 +276,7 @@ public class SpecialMineCartListener extends BaseListener {
             return;
         }
         event.setCancelled(true);
-        deny(event.getPlayer(), "minecart.drop-denied");
+        notice(event.getPlayer(), "minecart.drop-denied");
     }
 
     @EventHandler
@@ -277,8 +286,8 @@ public class SpecialMineCartListener extends BaseListener {
         lastNotice.remove(playerId);
     }
 
-    /** Sends a denial message at most once per cooldown so holding a key cannot spam chat. */
-    private void deny(Player player, String message) {
+    /** Sends a message at most once per cooldown so holding a key cannot spam chat. */
+    private void notice(Player player, String message) {
         long now = System.currentTimeMillis();
         Long previous = lastNotice.get(player.getUniqueId());
         if (previous != null && now - previous < NOTICE_COOLDOWN_MILLIS) {

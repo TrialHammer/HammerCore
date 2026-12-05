@@ -36,6 +36,8 @@ minecart:
   already-placed: "&c你的专属矿车已经放置在世界中，请先回收。"
   disabled: "&7专属矿车功能当前未启用。"
   inventory-full: "&c背包已满，无法下发矿车。"
+  inventory-full-dropped: "&e背包已满，专属矿车已掉落在你脚下。"
+  creative-place-warning: "&e创造模式下放置不会消耗物品，你物品栏里的那一辆仍然存在。"
   only-player: "&7[&c&l!&7] &c该命令只能由玩家执行。"
   nothing-to-recover: "&7你当前没有专属矿车。"
   recovered: "&a已回收专属矿车，现在可以重新领取。"

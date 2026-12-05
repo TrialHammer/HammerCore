@@ -129,12 +129,16 @@ public final class SpecialMineCart {
         return removed;
     }
 
-    /** Adds the marked cart to the player's inventory, dropping whatever does not fit. */
-    public static void giveOrDrop(Player player, String cartId, UUID owner) {
+    /**
+     * Adds the marked cart to the player's inventory, dropping whatever does not
+     * fit. Returns {@code true} when the cart ended up on the ground.
+     */
+    public static boolean giveOrDrop(Player player, String cartId, UUID owner) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(createItem(cartId, owner));
         for (ItemStack leftover : leftovers.values()) {
             dropAt(player.getLocation(), leftover);
         }
+        return !leftovers.isEmpty();
     }
 
     /** Drops the marked cart so only its owner can pick it up. */
