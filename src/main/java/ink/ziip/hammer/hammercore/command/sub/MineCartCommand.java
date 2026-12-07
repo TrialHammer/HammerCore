@@ -2,19 +2,15 @@ package ink.ziip.hammer.hammercore.command.sub;
 
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.command.BaseSubCommand;
-import ink.ziip.hammer.hammercore.api.util.Scheduler;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartClaim;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartClaims;
-import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCart;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartGates;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartService;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;
+import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,16 +20,21 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * {@code /hammercore minecart [claim|recover|status|admin reset <player>]}.
+ * {@code /hammercore minecart [claim|recover|use|status|gate|admin]}.
  *
  * <p>A player may hold exactly one issued cart. Claiming is refused until the
  * cart is handed back with {@code recover} or destroyed, and the hand-back only
  * accepts the cart sitting in the main hand so the check stays trivial.</p>
+ *
+ * <p>{@code use} is the gate action: claim when the player has none, hand the
+ * cart back otherwise. It is exposed as a command so the gate flow can be tested
+ * without building a gate block first.</p>
  */
 public class MineCartCommand extends BaseSubCommand {
 
     private static final String PERMISSION_ADMIN = "hammercore.minecart.admin";
-    private static final List<String> ACTIONS = List.of("claim", "recover", "status", "admin");
+    private static final List<String> ACTIONS = List.of("claim", "recover", "use", "status", "gate", "admin");
+    private static final List<String> GATE_ACTIONS = List.of("add", "remove", "list");
 
     public MineCartCommand() {
         super("minecart");
@@ -54,78 +55,55 @@ public class MineCartCommand extends BaseSubCommand {
         }
 
         switch (action) {
-            case "claim" -> claim(player, messages);
-            case "recover" -> recover(player, messages);
-            case "status" -> status(player, messages);
+            case "claim" -> MineCartService.claim(player);
+            case "recover" -> MineCartService.recover(player);
+            case "use" -> MineCartService.use(player);
+            case "status" -> MineCartService.status(player);
+            case "gate" -> gate(player, args, messages);
             default -> messages.send(player, "command.invalid-subcommand", Map.of());
         }
         return true;
     }
 
-    private void claim(Player player, MessageManager messages) {
-        if (!ConfigManager.MINECART_ENABLED || !ConfigManager.MINECART_SPECIAL_ENABLED) {
+    /** {@code gate add|remove|list}: registers the block the player is looking at. */
+    private void gate(Player player, String[] args, MessageManager messages) {
+        if (!player.hasPermission(PERMISSION_ADMIN)) {
+            player.sendMessage(MessageManager.NO_PERMISSION);
+            return;
+        }
+        if (!Boolean.TRUE.equals(ConfigManager.SETTINGS_ENABLED)
+                || !ConfigManager.MINECART_ENABLED
+                || !ConfigManager.MINECART_SPECIAL_ENABLED) {
+            // The registry is only loaded while features run; refuse instead of
+            // writing an empty file over the existing gates.
             messages.send(player, "minecart.disabled", Map.of());
             return;
         }
-        MineCartClaim existing = MineCartClaims.claimOf(player);
-        if (existing != null) {
-            messages.send(player, existing.placed() ? "minecart.already-placed" : "minecart.already-claimed", Map.of());
-            return;
-        }
-        if (player.getInventory().firstEmpty() == -1) {
-            messages.send(player, "minecart.inventory-full", Map.of());
-            return;
-        }
-        MineCartClaim claim = MineCartClaims.issue(player);
-        SpecialMineCart.giveOrDrop(player, claim.cartId(), player.getUniqueId());
-        messages.send(player, "minecart.claimed", Map.of());
-    }
 
-    private void recover(Player player, MessageManager messages) {
-        MineCartClaim claim = MineCartClaims.claimOf(player);
-        if (claim == null) {
-            messages.send(player, "minecart.nothing-to-recover", Map.of());
+        String action = args.length < 2 ? "" : args[1].toLowerCase(Locale.ROOT);
+        if (action.equals("list")) {
+            messages.send(player, "minecart.gate-list", Map.of("count", String.valueOf(MineCartGates.size())));
+            return;
+        }
+        if (!action.equals("add") && !action.equals("remove")) {
+            messages.send(player, "minecart.gate-usage", Map.of());
             return;
         }
 
-        if (claim.placed()) {
-            removePlaced(claim);
-            MineCartClaims.release(player);
-            messages.send(player, "minecart.recovered-placed", Map.of());
+        Block block = player.getTargetBlockExact(6);
+        if (block == null) {
+            messages.send(player, "minecart.gate-no-block", Map.of());
             return;
         }
-
-        ItemStack hand = player.getInventory().getItemInMainHand();
-        if (claim.owns(SpecialMineCart.cartIdOf(hand))) {
-            if (hand.getAmount() > 1) {
-                hand.setAmount(hand.getAmount() - 1);
-            } else {
-                player.getInventory().setItemInMainHand(null);
-            }
-            MineCartClaims.release(player);
-            messages.send(player, "minecart.recovered", Map.of());
-            return;
+        String key = MineCartGates.key(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+        if (action.equals("add")) {
+            MineCartGates.add(key, block.getType().name());
+            messages.send(player, "minecart.gate-added", Map.of());
+        } else if (MineCartGates.remove(key)) {
+            messages.send(player, "minecart.gate-removed", Map.of());
+        } else {
+            messages.send(player, "minecart.gate-not-found", Map.of());
         }
-
-        if (SpecialMineCart.holds(player, claim.cartId())) {
-            messages.send(player, "minecart.move-to-main-hand", Map.of());
-            return;
-        }
-
-        // The cart item is gone (lost, burned, stored away): free the claim so the
-        // player is never locked out. Nothing is produced here, so this is not a
-        // way to obtain a second cart.
-        MineCartClaims.release(player);
-        messages.send(player, "minecart.recovered-lost", Map.of());
-    }
-
-    private void status(Player player, MessageManager messages) {
-        MineCartClaim claim = MineCartClaims.claimOf(player);
-        if (claim == null) {
-            messages.send(player, "minecart.status-none", Map.of());
-            return;
-        }
-        messages.send(player, claim.placed() ? "minecart.status-placed" : "minecart.status-item", Map.of());
     }
 
     private void admin(CommandSender sender, String[] args, MessageManager messages) {
@@ -142,30 +120,18 @@ public class MineCartCommand extends BaseSubCommand {
             messages.send(sender, "minecart.player-not-found", Map.of());
             return;
         }
-        MineCartClaims.release(target);
+        MineCartService.release(target);
         messages.send(sender, "minecart.admin-reset", Map.of("player", target.getName()));
-    }
-
-    /** Removes the placed cart, but only when it still carries the claim's marker. */
-    private void removePlaced(MineCartClaim claim) {
-        Entity entity = claim.entityId() == null ? null : Bukkit.getEntity(claim.entityId());
-        if (entity instanceof Minecart cart && claim.owns(SpecialMineCart.cartIdOf(cart))) {
-            // Removing the cart ejects a rider; flag it so the dismount hook does
-            // not hand the cart back while recover is releasing the claim.
-            SpecialMineCart.markDestroyed(cart);
-            // The cart may live in another region, so remove it on its own
-            // scheduler instead of the command thread.
-            Scheduler.runEntity(HammerCore.getInstance(), cart, cart::remove);
-        }
     }
 
     @Nullable
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        boolean admin = sender.hasPermission(PERMISSION_ADMIN);
         if (args.length == 1) {
             List<String> actions = new ArrayList<>();
             for (String action : ACTIONS) {
-                if (action.equals("admin") && !sender.hasPermission(PERMISSION_ADMIN)) {
+                if ((action.equals("admin") || action.equals("gate")) && !admin) {
                     continue;
                 }
                 if (action.startsWith(args[0].toLowerCase(Locale.ROOT))) {
@@ -174,11 +140,17 @@ public class MineCartCommand extends BaseSubCommand {
             }
             return actions;
         }
-        if (!sender.hasPermission(PERMISSION_ADMIN) || !args[0].equalsIgnoreCase("admin")) {
+        if (!admin) {
+            return List.of();
+        }
+        if (args[0].equalsIgnoreCase("gate") && args.length == 2) {
+            return filter(GATE_ACTIONS, args[1]);
+        }
+        if (!args[0].equalsIgnoreCase("admin")) {
             return List.of();
         }
         if (args.length == 2) {
-            return "reset".startsWith(args[1].toLowerCase(Locale.ROOT)) ? List.of("reset") : List.of();
+            return filter(List.of("reset"), args[1]);
         }
         if (args.length == 3 && args[1].equalsIgnoreCase("reset")) {
             List<String> names = new ArrayList<>();
@@ -190,6 +162,16 @@ public class MineCartCommand extends BaseSubCommand {
             return names;
         }
         return List.of();
+    }
+
+    private List<String> filter(List<String> candidates, String prefix) {
+        List<String> result = new ArrayList<>();
+        for (String candidate : candidates) {
+            if (candidate.startsWith(prefix.toLowerCase(Locale.ROOT))) {
+                result.add(candidate);
+            }
+        }
+        return result;
     }
 
     private MessageManager messages() {

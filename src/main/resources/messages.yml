@@ -54,6 +54,12 @@ minecart:
   admin-usage: "&c用法：/hammercore minecart admin reset <玩家>"
   admin-reset: "&a已释放 &f%player% &a的专属矿车资格。"
   player-not-found: "&c找不到该玩家。"
+  gate-usage: "&c用法：/hammercore minecart gate <add|remove|list>"
+  gate-no-block: "&c请对准 6 格内的方块。"
+  gate-added: "&a已将该方块注册为专属矿车闸机。"
+  gate-removed: "&a已取消该方块的闸机注册。"
+  gate-not-found: "&c该方块不是已注册的闸机。"
+  gate-list: "&7已注册闸机：&f%count% &7个。"
 admin:
   talk-invalid-message: "&c只能发送普通聊天消息。"
   effect-names:

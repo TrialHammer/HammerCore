@@ -4,6 +4,8 @@ import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartGateListener;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartGates;
 import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCartListener;
 import ink.ziip.hammer.hammercore.listener.*;
 
@@ -22,6 +24,10 @@ public class ListenerManager extends BaseManager {
 
     @Override
     public void load() {
+        // Gate positions are data, not configuration; reload them with the listeners
+        // so an edited file takes effect on /hammercore reload.
+        MineCartGates.load(HammerCore.getInstance().getDataFolder().toPath());
+
         register(new JoinQuitListener());
 
         if (ConfigManager.INFO_BAR_ENABLED) {
@@ -31,6 +37,7 @@ public class ListenerManager extends BaseManager {
             register(new MineCartListener());
             if (ConfigManager.MINECART_SPECIAL_ENABLED) {
                 register(new SpecialMineCartListener());
+                register(new MineCartGateListener());
             }
         }
 
