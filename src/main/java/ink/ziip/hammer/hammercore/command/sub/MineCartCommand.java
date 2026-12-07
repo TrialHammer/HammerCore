@@ -34,7 +34,8 @@ public class MineCartCommand extends BaseSubCommand {
 
     private static final String PERMISSION_ADMIN = "hammercore.minecart.admin";
     private static final List<String> ACTIONS = List.of("claim", "recover", "use", "status", "gate", "admin");
-    private static final List<String> GATE_ACTIONS = List.of("add", "remove", "list");
+    private static final List<String> GATE_ACTIONS = List.of("add", "remove", "list", "clear");
+    private static final int GATE_PAGE_SIZE = 10;
 
     public MineCartCommand() {
         super("minecart");
@@ -81,12 +82,85 @@ public class MineCartCommand extends BaseSubCommand {
         }
 
         String action = args.length < 2 ? "" : args[1].toLowerCase(Locale.ROOT);
-        if (action.equals("list")) {
-            messages.send(player, "minecart.gate-list", Map.of("count", String.valueOf(MineCartGates.size())));
+        switch (action) {
+            case "list" -> listGates(player, args, messages);
+            case "add" -> addGate(player, messages);
+            case "remove" -> removeGate(player, args, messages);
+            case "clear" -> clearGates(player, args, messages);
+            default -> messages.send(player, "minecart.gate-usage", Map.of());
+        }
+    }
+
+    private void listGates(Player player, String[] args, MessageManager messages) {
+        List<MineCartGates.Gate> gates = MineCartGates.sorted();
+        if (gates.isEmpty()) {
+            messages.send(player, "minecart.gate-list-empty", Map.of());
             return;
         }
-        if (!action.equals("add") && !action.equals("remove")) {
-            messages.send(player, "minecart.gate-usage", Map.of());
+        int pages = (gates.size() + GATE_PAGE_SIZE - 1) / GATE_PAGE_SIZE;
+        int page = 1;
+        if (args.length >= 3) {
+            try {
+                page = Integer.parseInt(args[2]);
+            } catch (NumberFormatException ignored) {
+                // Fall back to the first page.
+            }
+        }
+        page = Math.max(1, Math.min(page, pages));
+        messages.send(player, "minecart.gate-list-header", Map.of(
+                "total", String.valueOf(gates.size()),
+                "page", String.valueOf(page),
+                "pages", String.valueOf(pages)));
+        int from = (page - 1) * GATE_PAGE_SIZE;
+        int to = Math.min(from + GATE_PAGE_SIZE, gates.size());
+        for (int index = from; index < to; index++) {
+            MineCartGates.Gate gate = gates.get(index);
+            messages.send(player, "minecart.gate-list-entry", Map.of(
+                    "index", String.valueOf(index + 1),
+                    "world", gate.world(),
+                    "x", String.valueOf(gate.x()),
+                    "y", String.valueOf(gate.y()),
+                    "z", String.valueOf(gate.z()),
+                    "material", gate.material()));
+        }
+        if (pages > 1) {
+            messages.send(player, "minecart.gate-list-hint", Map.of("pages", String.valueOf(pages)));
+        }
+    }
+
+    private void addGate(Player player, MessageManager messages) {
+        Block block = player.getTargetBlockExact(6);
+        if (block == null) {
+            messages.send(player, "minecart.gate-no-block", Map.of());
+            return;
+        }
+        MineCartGates.add(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
+                block.getType().name());
+        messages.send(player, "minecart.gate-added", Map.of());
+    }
+
+    /** Removes the gate at the given list index, or the block the player is looking at. */
+    private void removeGate(Player player, String[] args, MessageManager messages) {
+        if (args.length >= 3) {
+            List<MineCartGates.Gate> gates = MineCartGates.sorted();
+            int index = -1;
+            try {
+                index = Integer.parseInt(args[2]);
+            } catch (NumberFormatException ignored) {
+                // Reported below together with out-of-range indices.
+            }
+            if (index < 1 || index > gates.size()) {
+                messages.send(player, "minecart.gate-index-invalid", Map.of());
+                return;
+            }
+            MineCartGates.Gate gate = gates.get(index - 1);
+            MineCartGates.remove(gate.world(), gate.x(), gate.y(), gate.z());
+            messages.send(player, "minecart.gate-removed-index", Map.of(
+                    "index", String.valueOf(index),
+                    "world", gate.world(),
+                    "x", String.valueOf(gate.x()),
+                    "y", String.valueOf(gate.y()),
+                    "z", String.valueOf(gate.z())));
             return;
         }
 
@@ -95,15 +169,20 @@ public class MineCartCommand extends BaseSubCommand {
             messages.send(player, "minecart.gate-no-block", Map.of());
             return;
         }
-        String key = MineCartGates.key(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
-        if (action.equals("add")) {
-            MineCartGates.add(key, block.getType().name());
-            messages.send(player, "minecart.gate-added", Map.of());
-        } else if (MineCartGates.remove(key)) {
+        if (MineCartGates.remove(block.getWorld().getName(), block.getX(), block.getY(), block.getZ())) {
             messages.send(player, "minecart.gate-removed", Map.of());
         } else {
             messages.send(player, "minecart.gate-not-found", Map.of());
         }
+    }
+
+    private void clearGates(Player player, String[] args, MessageManager messages) {
+        if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
+            messages.send(player, "minecart.gate-clear-usage", Map.of());
+            return;
+        }
+        messages.send(player, "minecart.gate-cleared",
+                Map.of("count", String.valueOf(MineCartGates.clear())));
     }
 
     private void admin(CommandSender sender, String[] args, MessageManager messages) {

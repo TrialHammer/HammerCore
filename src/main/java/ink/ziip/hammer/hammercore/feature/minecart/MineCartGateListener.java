@@ -36,8 +36,8 @@ public class MineCartGateListener extends BaseListener {
         if (block == null) {
             return;
         }
-        String key = MineCartGates.key(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
-        if (!MineCartGates.isGate(key, block.getType().name())) {
+        String world = block.getWorld().getName();
+        if (!MineCartGates.isGate(world, block.getX(), block.getY(), block.getZ(), block.getType().name())) {
             return;
         }
 

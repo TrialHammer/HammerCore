@@ -8,13 +8,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 /**
- * Registered gate blocks.
+ * Registered gate blocks, persisted to {@code plugins/HammerCore/minecart-gates.yml}.
  *
  * <p>A gate is identified by its position and the block type standing there, not
  * by any plugin-specific block id. The server can therefore put a Nexo custom
@@ -27,10 +28,14 @@ public final class MineCartGates {
     private static final String ROOT = "gates";
     /** Entries are stored as {@code world|x|y|z|MATERIAL}. */
     private static final String SEPARATOR = "\\|";
-    private static final Map<String, String> gates = new ConcurrentHashMap<>();
+    private static final Map<String, Gate> gates = new ConcurrentHashMap<>();
     private static Path file;
 
     private MineCartGates() {
+    }
+
+    /** One registered gate. */
+    public record Gate(String world, int x, int y, int z, String material) {
     }
 
     public static void load(Path dataFolder) {
@@ -53,8 +58,10 @@ public final class MineCartGates {
                 continue;
             }
             try {
-                gates.put(key(parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
-                        Integer.parseInt(parts[3])), parts[4]);
+                int x = Integer.parseInt(parts[1]);
+                int y = Integer.parseInt(parts[2]);
+                int z = Integer.parseInt(parts[3]);
+                gates.put(key(parts[0], x, y, z), new Gate(parts[0], x, y, z, parts[4]));
             } catch (NumberFormatException ignored) {
                 // Skip malformed entries instead of failing the whole registry.
             }
@@ -67,20 +74,39 @@ public final class MineCartGates {
     }
 
     /** True when this position is registered and still holds the recorded block. */
-    public static boolean isGate(String key, String material) {
-        return material.equals(gates.get(key));
+    public static boolean isGate(String world, int x, int y, int z, String material) {
+        Gate gate = gates.get(key(world, x, y, z));
+        return gate != null && gate.material().equals(material);
     }
 
-    public static void add(String key, String material) {
-        gates.put(key, material);
+    public static void add(String world, int x, int y, int z, String material) {
+        gates.put(key(world, x, y, z), new Gate(world, x, y, z, material));
         save();
     }
 
-    public static boolean remove(String key) {
-        boolean removed = gates.remove(key) != null;
+    public static boolean remove(String world, int x, int y, int z) {
+        boolean removed = gates.remove(key(world, x, y, z)) != null;
         if (removed) {
             save();
         }
+        return removed;
+    }
+
+    /** Gates in a stable order so list indices stay valid between commands. */
+    public static List<Gate> sorted() {
+        List<Gate> list = new ArrayList<>(gates.values());
+        list.sort(Comparator.comparing(Gate::world)
+                .thenComparingInt(Gate::x)
+                .thenComparingInt(Gate::y)
+                .thenComparingInt(Gate::z));
+        return list;
+    }
+
+    /** Removes every gate and returns how many were registered. */
+    public static int clear() {
+        int removed = gates.size();
+        gates.clear();
+        save();
         return removed;
     }
 
@@ -93,7 +119,9 @@ public final class MineCartGates {
             return;
         }
         List<String> entries = new ArrayList<>(gates.size());
-        gates.forEach((key, material) -> entries.add(key + "|" + material));
+        gates.values().forEach(gate -> entries.add(
+                key(gate.world(), gate.x(), gate.y(), gate.z()) + "|" + gate.material()));
+        entries.sort(String::compareTo);
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set(ROOT, entries);
         try {
