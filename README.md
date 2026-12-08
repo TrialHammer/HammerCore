@@ -4,7 +4,7 @@
 
 ## 安装
 
-把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
+把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [专属矿车与闸机](docs/minecart.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
 
 ## 只装需要的联动
 
