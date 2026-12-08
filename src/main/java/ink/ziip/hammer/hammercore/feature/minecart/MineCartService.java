@@ -11,12 +11,18 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Claim and recover actions shared by the command and the gate blocks, so both
  * entry points behave exactly the same.
  */
 public final class MineCartService {
+
+    /** A single click fires once per hand; without a guard recover then re-claims. */
+    private static final long USE_COOLDOWN_MILLIS = 500L;
+    private static final Map<UUID, Long> lastUse = new ConcurrentHashMap<>();
 
     private MineCartService() {
     }
@@ -51,16 +57,34 @@ public final class MineCartService {
     }
 
     /**
-     * Gate hand-back: claim when the player has none, otherwise hand the cart
-     * back. Unlike the command this never releases a claim just because the cart
-     * is missing, since clicking a gate should not throw a cart away.
+     * Gate action: claim when the player has none, otherwise hand the cart back.
+     * Unlike the command this never releases a claim just because the cart is
+     * missing, since clicking a gate should not throw a cart away.
+     *
+     * <p>The cooldown lives here rather than in each trigger so any entry point
+     * (vanilla block, Nexo block, furniture) is a single call and cannot hand out
+     * two carts from one click.</p>
      */
     public static void use(Player player) {
+        long now = System.currentTimeMillis();
+        Long previous = lastUse.put(player.getUniqueId(), now);
+        if (previous != null && now - previous < USE_COOLDOWN_MILLIS) {
+            return;
+        }
+        prune(now);
         if (MineCartClaims.claimOf(player) == null) {
             claim(player);
             return;
         }
         recover(player, false);
+    }
+
+    /** Keeps the cooldown map bounded without a quit listener. */
+    private static void prune(long now) {
+        if (lastUse.size() < 512) {
+            return;
+        }
+        lastUse.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
     }
 
     public static void status(Player player) {
