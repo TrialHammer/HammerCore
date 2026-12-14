@@ -3,6 +3,8 @@ package ink.ziip.hammer.hammercore.manager;
 import ink.ziip.hammer.hammercore.api.util.Utils;
 import org.bukkit.configuration.file.FileConfiguration;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -77,6 +79,16 @@ public class MessageManager {
             value = value.replace("%" + entry.getKey() + "%", entry.getValue());
         }
         return value;
+    }
+
+    /** Returns the configured, colour-translated list, or an empty list when absent. */
+    public List<String> lines(String key) {
+        List<String> values = config.getStringList(key);
+        List<String> result = new ArrayList<>(values.size());
+        for (String value : values) {
+            result.add(Utils.translateColorCodes(value));
+        }
+        return result;
     }
 
     /** Returns the configured raw value or {@code null} when absent. */

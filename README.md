@@ -4,7 +4,7 @@
 
 ## 安装
 
-把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
+把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [专属矿车与闸机](docs/minecart.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
 
 ## 只装需要的联动
 
@@ -21,6 +21,9 @@
 | 命令 | 用途 | 权限 |
 | --- | --- | --- |
 | `/hammercore status` | 查看功能状态 | `hammercore.status` |
+| `/hammercore minecart` | 领取服务器下发的专属矿车 | `hammercore.minecart` |
+| `/hammercore minecart recover` | 主手持有矿车时归还并释放领取资格 | `hammercore.minecart` |
+| `/hammercore minecart gate <add\|list\|remove\|clear>` | 注册并管理闸机方块，右键即可领取/回收 | `hammercore.minecart.admin` |
 | `/hammercore reload` | 重读功能配置和文案 | `hammercore.reload` |
 | `/ci status` | 检查酿造联动 | `cauldroninteract.admin` |
 | `/elementtemp status` | 检查元素温度联动 | `elementtemperature.admin` |
