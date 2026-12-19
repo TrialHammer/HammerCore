@@ -5,6 +5,12 @@ settings:
   enabled: true
   debug: false
 
+# Nexo 1.30 only. Requires Paper block-updates.disable-noteblock-updates set to false.
+# Each entry is a vanilla note block, e.g. {world: world, x: 10, y: 70, z: 25}.
+nexo:
+  automatic-redstone: false
+  vanilla-note-blocks: []
+
 # BreweryX automation. Requires BreweryX. The hoe-upgrade requirement is optional.
 cauldron-interact:
   enabled: true

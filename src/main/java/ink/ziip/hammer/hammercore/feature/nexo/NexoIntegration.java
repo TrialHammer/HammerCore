@@ -14,6 +14,7 @@ public final class NexoIntegration {
     private Listener furniture;
     private Listener fabricLoom;
     private Runnable stopShiftPackets;
+    private NexoNoteBlocks noteBlocks;
 
     public NexoIntegration(JavaPlugin core) {
         this.core = core;
@@ -58,6 +59,15 @@ public final class NexoIntegration {
         });
         Plugin nexo = plugin("Nexo");
         if (nexo == null || !nexo.isEnabled() || !core.getConfig().getBoolean("settings.enabled", true)) return;
+        try {
+            var sites = core.getConfig().getList("nexo.vanilla-note-blocks", java.util.List.of());
+            boolean automatic = core.getConfig().getBoolean("nexo.automatic-redstone", false);
+            noteBlocks = NexoNoteBlocks.install(nexo, sites, automatic);
+            if (noteBlocks != null) core.getLogger().info("Enabled vanilla note block updates at "
+                    + sites.size() + " configured locations with Nexo. Automatic redstone detection = " + automatic);
+        } catch (RuntimeException | LinkageError e) {
+            core.getLogger().log(Level.WARNING, "Could not enable vanilla note block updates with Nexo", e);
+        }
         if (plugin("InnovaNativeCompat") != null) {
             core.getLogger().warning("Remove the old InnovaNativeCompat.jar to activate HammerCore's furniture protection and recipe catalogue.");
             return;
@@ -85,6 +95,10 @@ public final class NexoIntegration {
     }
 
     private void stopGameplay() {
+        if (noteBlocks != null) {
+            noteBlocks.close();
+            noteBlocks = null;
+        }
         if (furniture != null) HandlerList.unregisterAll(furniture);
         furniture = null;
         if (fabricLoom != null) HandlerList.unregisterAll(fabricLoom);
