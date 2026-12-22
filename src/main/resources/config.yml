@@ -1,7 +1,7 @@
 # HammerCore 1.4.0 for Paper 26.3
 # Every runtime switch/tunable is grouped here. Player-facing text lives in messages.yml.
 settings:
-  version: 12
+  version: 13
   enabled: true
   debug: false
 
@@ -255,8 +255,40 @@ minecart:
   # 服务器下发的专属矿车。每名玩家同时只能持有一辆，回收或损毁后才能再领。
   special:
     enabled: true
-    # 是否允许玩家把专属矿车丢到地上。关闭时只能通过 recover 归还。
+    # 是否允许玩家把专属矿车丢到地上。关闭时只能通过闸机或 recover 归还。
     allow-drop: false
+    # 右键闸机回收时是否必须把矿车拿在主手。false 时任意手点击闸机即可自动收回背包内的专属矿车。
+    require-main-hand-at-gate: false
+    # 右键闸机领车或回收时播放音效。
+    gate-sounds: true
+    # 已放置在铁轨上但长时间无人乘坐的专属矿车自动回收秒数（0 表示关闭）。
+    idle-recover-seconds: 30
+    # 可选 Nexo 自定义闸机方块：放置即自动成为闸机并关联最近地铁站点。
+    nexo-gate:
+      enabled: true
+      install-preset: true
+      require-admin-place: true
+      block-ids:
+        - minecart_gate
+    # 玩家上下车路线（OD）统计阈值。
+    transit:
+      capture-radius: 64.0
+      min-trip-distance: 32.0
+      trip-cooldown-seconds: 15
+    # 可选 Dynmap 站点关联与客流热力图层。
+    dynmap:
+      enabled: true
+      auto-bind-radius: 128.0
+      station-set-prefixes:
+        - "line-"
+      heatmap-set-id: "metro-heatmap"
+      heatmap-label: "地铁客流热力"
+      hide-by-default: true
+      refresh-seconds: 180
+      min-circle-radius: 16.0
+      max-circle-radius: 85.0
+      max-flow-lines: 30
+      min-route-trips: 1
   accelerator:
     enabled: true
     rails-required: 5

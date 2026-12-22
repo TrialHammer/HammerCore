@@ -5,7 +5,12 @@ import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import ink.ziip.hammer.hammercore.api.object.user.HammerUser;
 import ink.ziip.hammer.hammercore.feature.minecart.MineCartClaim;
 import ink.ziip.hammer.hammercore.feature.minecart.MineCartClaims;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartStation;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartTransitManager;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartTransitTracker;
 import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCart;
+import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCartListener;
+import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -37,43 +42,67 @@ public class MineCartListener extends BaseListener {
                 && dismounted instanceof Minecart minecart
                 && minecart.getType() == EntityType.MINECART
                 && minecart.getPassengers().size() == 1) {
-            HammerUser hammerUser = HammerUser.getUser(entity);
-            if (hammerUser.isRemoveMineCartOnLeaving() && ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_REMOVE_ON_LEAVE) {
-                if (SpecialMineCart.isDestroyed(minecart)) {
-                    // The cart was destroyed or recovered under the player and the
-                    // other handler already settled the claim: pay nothing back.
-                    entity.teleport(entity.getLocation().add(0, 1, 0));
-                    return;
-                }
-                // An issued cart keeps its marker: the item handed back is the same
-                // cart, so the claim follows it instead of being released here.
-                String cartId = ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_SPECIAL_ENABLED
-                        ? SpecialMineCart.cartIdOf(minecart) : null;
-                UUID owner = cartId == null ? null : SpecialMineCart.ownerOf(minecart);
-                // A marker only counts while its owner still holds the claim; an
-                // abandoned cart must come back as an ordinary minecart.
-                MineCartClaim claim = owner == null ? null
-                        : MineCartClaims.claimOf(Bukkit.getOfflinePlayer(owner));
-                boolean live = claim != null && claim.owns(cartId);
-                Location cartLocation = minecart.getLocation().clone();
-
-                minecart.remove();
+            if (SpecialMineCart.isDestroyed(minecart)) {
+                // The cart was destroyed or recovered under the player and the
+                // other handler already settled the claim: pay nothing back.
                 entity.teleport(entity.getLocation().add(0, 1, 0));
+                return;
+            }
 
-                if (!live) {
-                    entity.getWorld().dropItem(entity.getLocation(), new ItemStack(Material.MINECART));
-                } else if (owner.equals(player.getUniqueId())) {
-                    boolean dropped = SpecialMineCart.giveOrDrop(player, cartId, owner);
-                    MineCartClaims.markItem(player, claim);
-                    if (dropped) {
-                        // At speed the cart lands behind the rider, so say it out loud.
-                        HammerCore.getInstance().getMessageManager()
-                                .send(player, "minecart.inventory-full-dropped", Map.of());
-                    }
-                } else {
-                    // Somebody else rode it: leave the cart bound to its owner.
-                    SpecialMineCart.dropAt(cartLocation, cartId, owner);
+            String rawCartId = SpecialMineCart.cartIdOf(minecart);
+            UUID owner = rawCartId == null ? null : SpecialMineCart.ownerOf(minecart);
+            Location cartLocation = minecart.getLocation().clone();
+
+            // Record candidate arrival station for metro OD analytics whenever the owner alights.
+            if (rawCartId != null && owner != null && owner.equals(player.getUniqueId())
+                    && cartLocation.getWorld() != null) {
+                MineCartTransitTracker tracker = MineCartTransitManager.tracker();
+                if (tracker != null) {
+                    MineCartStation nearby = MineCartTransitManager.findNearbyPlatformStation(cartLocation);
+                    tracker.onDismount(
+                            player.getUniqueId(),
+                            nearby,
+                            cartLocation.getWorld().getName(),
+                            cartLocation.getX(),
+                            cartLocation.getY(),
+                            cartLocation.getZ(),
+                            System.currentTimeMillis()
+                    );
                 }
+            }
+
+            HammerUser hammerUser = HammerUser.getUser(entity);
+            if (!hammerUser.isRemoveMineCartOnLeaving() || !ConfigManager.MINECART_REMOVE_ON_LEAVE) {
+                if (rawCartId != null) {
+                    SpecialMineCartListener.scheduleIdleRecovery(minecart);
+                }
+                return;
+            }
+
+            MineCartClaim claim = (rawCartId != null && ConfigManager.MINECART_SPECIAL_ENABLED && owner != null)
+                    ? MineCartClaims.claimOf(Bukkit.getOfflinePlayer(owner))
+                    : null;
+            boolean live = claim != null && claim.owns(rawCartId);
+
+            SpecialMineCart.markDestroyed(minecart);
+            minecart.remove();
+            entity.teleport(entity.getLocation().add(0, 1, 0));
+
+            if (rawCartId == null) {
+                // Genuine player-crafted ordinary minecart.
+                entity.getWorld().dropItem(entity.getLocation(), new ItemStack(Material.MINECART));
+            } else if (!live) {
+                // Stale or revoked server-issued minecart: never drop an unmarked vanilla minecart.
+            } else if (owner.equals(player.getUniqueId())) {
+                boolean dropped = SpecialMineCart.giveOrDrop(player, rawCartId, owner);
+                MineCartClaims.markItem(player, claim);
+                if (dropped) {
+                    HammerCore.getInstance().getMessageManager()
+                            .send(player, "minecart.inventory-full-dropped", Map.of());
+                }
+            } else {
+                // Admin rode somebody else's cart: return it as a bound item at the rail.
+                SpecialMineCart.dropAt(cartLocation, rawCartId, owner);
             }
         }
     }
@@ -93,12 +122,12 @@ public class MineCartListener extends BaseListener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onVehicleMove(VehicleMoveEvent event) {
-        if (!ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_ACCELERATOR_ENABLED) return;
+        if (!ConfigManager.MINECART_ACCELERATOR_ENABLED) return;
         if (event.getVehicle() instanceof Minecart cart && !event.getVehicle().isEmpty()) {
 
             for (Entity entity : event.getVehicle().getPassengers()) {
                 if (entity instanceof LivingEntity) {
-                    int required = ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_ACCELERATOR_RAILS_REQUIRED;
+                    int required = ConfigManager.MINECART_ACCELERATOR_RAILS_REQUIRED;
                     boolean boosted = true;
                     for (int i = 1; i <= required; i++) {
                         if (event.getFrom().add(cart.getFacing().getDirection().multiply(i)).getBlock().getType() != Material.POWERED_RAIL) {
@@ -109,13 +138,13 @@ public class MineCartListener extends BaseListener {
                     if (boosted && cart.getLocation().getBlock().getType() != Material.RAIL
                             && event.getFrom().getBlock().getType() != Material.RAIL
                             && event.getTo().getBlock().getType() != Material.RAIL) {
-                        cart.setMaxSpeed(ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_BOOSTED_MAX_SPEED);
+                        cart.setMaxSpeed(ConfigManager.MINECART_BOOSTED_MAX_SPEED);
                     } else {
-                        double cap = ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_SPEED_CAP;
+                        double cap = ConfigManager.MINECART_SPEED_CAP;
                         if (cart.getVelocity().length() > cap) {
                             cart.setVelocity(cart.getVelocity().multiply(cap / cart.getVelocity().length()));
                         }
-                        cart.setMaxSpeed(ink.ziip.hammer.hammercore.manager.ConfigManager.MINECART_NORMAL_MAX_SPEED);
+                        cart.setMaxSpeed(ConfigManager.MINECART_NORMAL_MAX_SPEED);
                     }
                     return;
                 }

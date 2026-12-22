@@ -33,6 +33,18 @@ public class HammerUser {
     private Long actionBarSendingTime = System.currentTimeMillis();
     private Long messageSendingTime = System.currentTimeMillis();
 
+    private boolean landmarkMaintenance;
+
+    public boolean isMaintainingLandmarks() {
+        return landmarkMaintenance && player != null && player.hasPermission("hammercore.admin")
+                && player.hasPermission("hammercore.admin.landmark");
+    }
+
+    public boolean toggleLandmarkMaintenance() {
+        landmarkMaintenance = !landmarkMaintenance;
+        return landmarkMaintenance;
+    }
+
     private int magicStickUsingTimes = 0;
     private Long magicStickPendingTime = 0L;
 

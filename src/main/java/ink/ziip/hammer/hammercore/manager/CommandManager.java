@@ -7,6 +7,7 @@ import ink.ziip.hammer.hammercore.command.MainCommand;
 import ink.ziip.hammer.hammercore.command.MenuCommand;
 import ink.ziip.hammer.hammercore.command.sub.AdminCommand;
 import ink.ziip.hammer.hammercore.command.sub.MineCartCommand;
+import ink.ziip.hammer.hammercore.command.sub.RewardsCommand;
 import ink.ziip.hammer.hammercore.command.sub.RideCommand;
 import ink.ziip.hammer.hammercore.command.sub.SayCommand;
 import ink.ziip.hammer.hammercore.command.sub.ToggleCommand;
@@ -47,6 +48,7 @@ public class CommandManager extends BaseManager {
         this.mainCommand.addSubCommand(new SayCommand());
         this.mainCommand.addSubCommand(new ToggleCommand());
         this.mainCommand.addSubCommand(new MineCartCommand());
+        this.mainCommand.addSubCommand(new RewardsCommand());
         this.mainCommand.addSubCommand(new RestoreVillagersCommand());
         this.mainCommand.addSubCommand(new ReloadSubCommand());
         this.mainCommand.addSubCommand(new StatusSubCommand());

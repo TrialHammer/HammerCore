@@ -25,7 +25,7 @@ import java.util.*;
 
 public class AdminCommand extends BaseSubCommand {
 
-    private final String[] commandList = {"talk", "give-random-effect", "give-levitation-effect", "remove-main-hand", "sonic-boom"};
+    private final String[] commandList = {"landmark", "talk", "give-random-effect", "give-levitation-effect", "remove-main-hand", "sonic-boom"};
 
     public AdminCommand() { super("admin"); }
 
@@ -36,6 +36,16 @@ public class AdminCommand extends BaseSubCommand {
         if (!Arrays.asList(commandList).contains(action)) return true;
         if (!sender.hasPermission("hammercore.admin." + action)) {
             HammerCore.getInstance().getMessageManager().send(sender, "command.no-permission", Map.of());
+            return true;
+        }
+        if (action.equals("landmark")) {
+            var messages = HammerCore.getInstance().getMessageManager();
+            if (!(sender instanceof Player player)) {
+                messages.send(sender, "admin.landmark-player-only", Map.of());
+            } else if (args.length == 1) {
+                boolean enabled = HammerUser.getUser(player).toggleLandmarkMaintenance();
+                messages.send(player, enabled ? "admin.landmark-on" : "admin.landmark-off", Map.of());
+            }
             return true;
         }
         if (action.equals("talk") && args.length >= 3) {

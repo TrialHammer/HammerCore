@@ -6,6 +6,8 @@ import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.api.util.OptionalPlugins;
 import ink.ziip.hammer.hammercore.feature.minecart.MineCartGateListener;
 import ink.ziip.hammer.hammercore.feature.minecart.MineCartGates;
+import ink.ziip.hammer.hammercore.feature.minecart.MineCartTransitManager;
+import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCart;
 import ink.ziip.hammer.hammercore.feature.minecart.SpecialMineCartListener;
 import ink.ziip.hammer.hammercore.listener.*;
 
@@ -36,8 +38,10 @@ public class ListenerManager extends BaseManager {
         if (ConfigManager.MINECART_ENABLED) {
             register(new MineCartListener());
             if (ConfigManager.MINECART_SPECIAL_ENABLED) {
+                MineCartTransitManager.load(HammerCore.getInstance().getDataFolder().toPath());
                 register(new SpecialMineCartListener());
                 register(new MineCartGateListener());
+                SpecialMineCart.refreshOnlinePlayers();
             }
         }
 
@@ -102,6 +106,7 @@ public class ListenerManager extends BaseManager {
     public void unload() {
         registered.forEach(BaseListener::unRegister);
         registered.clear();
+        MineCartTransitManager.unload();
     }
 
     @Override

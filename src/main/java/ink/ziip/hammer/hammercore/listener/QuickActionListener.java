@@ -75,9 +75,11 @@ public class QuickActionListener extends BaseListener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerInteractItemFrameToTeleport(PlayerInteractEntityEvent event) {
         if (!ConfigManager.SOUVENIR_ENABLED) return;
-        if (!(event.getRightClicked() instanceof ItemFrame itemFrame) || !event.getPlayer().isSneaking()) return;
-        if (itemFrame.getItem().getType() != ConfigManager.SOUVENIR_MAP_MATERIAL) return;
-        ItemMeta itemMeta = itemFrame.getItem().getItemMeta();
+        if (!(event.getRightClicked() instanceof ItemFrame itemFrame)) return;
+        if (HammerUser.getUser(event.getPlayer()).isMaintainingLandmarks()) return;
+        var item = itemFrame.getItem();
+        if (!item.hasItemMeta()) return;
+        ItemMeta itemMeta = item.getItemMeta();
         if (itemMeta == null || !itemMeta.hasLore()) return;
 
         for (String lore : itemMeta.getLore()) {

@@ -1,0 +1,42 @@
+# 可选 Nexo 地铁闸机方块定义（放入 plugins/Nexo/items/furniture/transit.yml，并复制同目录 pack/assets 到 plugins/Nexo/pack/assets）
+minecart_gate:
+  itemname: 地铁闸机
+  material: PAPER
+  lore:
+  - <gray>右键领取或归还专属矿车
+  - <dark_gray>放置即自动注册并关联最近地铁站
+  Mechanics:
+    custom_block:
+      type: NOTEBLOCK
+      custom_variation: 74
+      model: innova_furniture:transit/minecart_gate
+      hardness: 3.5
+      blast_resistant: true
+      immovable: true
+      directional:
+        type: FURNACE
+        north_variation: 75
+        south_variation: 76
+        east_variation: 77
+        west_variation: 78
+      block_sounds:
+        place:
+          sound: minecraft:block.heavy_core.place
+          volume: 1.0
+          pitch: 1.0
+        break:
+          sound: minecraft:block.heavy_core.break
+          volume: 1.0
+          pitch: 1.0
+      drop:
+        best_tool: PICKAXE
+        loots:
+        - nexo_item: minecart_gate
+          probability: 1.0
+          min_amount: 1
+          max_amount: 1
+        fortune: false
+  Pack:
+    parent_model: block/cube_all
+    model: innova_furniture:transit/minecart_gate
+    custom_model_data: 15800

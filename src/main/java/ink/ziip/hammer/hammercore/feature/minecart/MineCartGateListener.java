@@ -1,25 +1,30 @@
 package ink.ziip.hammer.hammercore.feature.minecart;
 
+import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.listener.BaseListener;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 
+import java.util.List;
+import java.util.Map;
+
 /**
- * Turns registered gate blocks into claim/recover triggers.
- *
- * <p>Listens at {@code LOWEST} so the block's own behaviour (note block pitch,
- * opening a container, a Nexo custom block action) can be cancelled before
- * anything else acts on it. The handler does not skip cancelled events, which
- * keeps it working when another plugin already consumed the interaction.</p>
- *
- * <p>Everything the gate does lives in {@link MineCartService#use}, so a Nexo
- * block or furniture can be bound to the same call without touching this class
- * and without re-implementing the click cooldown.</p>
+ * Turns registered gate blocks into claim/recover triggers and protects them
+ * against unauthorized breaking, pistons, explosions and mob griefing.
  */
 public class MineCartGateListener extends BaseListener {
+
+    private static final String PERMISSION_ADMIN = "hammercore.minecart.admin";
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
@@ -30,13 +35,95 @@ public class MineCartGateListener extends BaseListener {
         if (block == null) {
             return;
         }
-        String world = block.getWorld().getName();
-        if (!MineCartGates.isGate(world, block.getX(), block.getY(), block.getZ(), block.getType().name())) {
+        MineCartGates.Gate gate = MineCartGates.gateAt(
+                block.getWorld().getName(),
+                block.getX(),
+                block.getY(),
+                block.getZ(),
+                block.getType().name());
+        if (gate == null) {
             return;
         }
 
         // A gate should not also open a container or retune a note block.
         event.setCancelled(true);
-        MineCartService.use(event.getPlayer());
+        MineCartService.useAtGate(event.getPlayer(), gate);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        Block block = event.getBlock();
+        String world = block.getWorld().getName();
+        if (!MineCartGates.isGate(world, block.getX(), block.getY(), block.getZ(), block.getType().name())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!player.hasPermission(PERMISSION_ADMIN)) {
+            event.setCancelled(true);
+            HammerCore.getInstance().getMessageManager().send(player, "minecart.gate-break-denied", Map.of());
+            return;
+        }
+        if (MineCartGates.remove(world, block.getX(), block.getY(), block.getZ())) {
+            MineCartStatsStore stats = MineCartTransitManager.stats();
+            if (stats != null) {
+                stats.markDirty();
+            }
+            HammerCore.getInstance().getMessageManager().send(player, "minecart.gate-removed", Map.of());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        protectExplosionList(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        protectExplosionList(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        if (containsGate(event.getBlocks())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        if (containsGate(event.getBlocks())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityChangeBlock(EntityChangeBlockEvent event) {
+        Block block = event.getBlock();
+        if (MineCartGates.isGate(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(), block.getType().name())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private static void protectExplosionList(List<Block> blocks) {
+        blocks.removeIf(block -> MineCartGates.isGate(
+                block.getWorld().getName(),
+                block.getX(),
+                block.getY(),
+                block.getZ(),
+                block.getType().name()));
+    }
+
+    private static boolean containsGate(List<Block> blocks) {
+        for (Block block : blocks) {
+            if (MineCartGates.isGate(
+                    block.getWorld().getName(),
+                    block.getX(),
+                    block.getY(),
+                    block.getZ(),
+                    block.getType().name())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

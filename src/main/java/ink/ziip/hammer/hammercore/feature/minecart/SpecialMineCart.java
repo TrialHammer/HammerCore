@@ -11,6 +11,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,7 +32,9 @@ import java.util.UUID;
  */
 public final class SpecialMineCart {
 
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+    private static final class LegacyHolder {
+        private static final LegacyComponentSerializer INSTANCE = LegacyComponentSerializer.legacySection();
+    }
 
     private SpecialMineCart() {
     }
@@ -40,6 +43,14 @@ public final class SpecialMineCart {
         private static final NamespacedKey CART_ID = new NamespacedKey(HammerCore.getInstance(), "cart_id");
         private static final NamespacedKey CART_OWNER = new NamespacedKey(HammerCore.getInstance(), "cart_owner");
         private static final NamespacedKey CART_DESTROYED = new NamespacedKey(HammerCore.getInstance(), "cart_destroyed");
+    }
+
+    public static boolean isIssued(@Nullable ItemStack item) {
+        return cartIdOf(item) != null;
+    }
+
+    public static boolean isIssued(Entity entity) {
+        return cartIdOf(entity) != null;
     }
 
     @Nullable
@@ -106,27 +117,61 @@ public final class SpecialMineCart {
         return entity.getPersistentDataContainer().has(Keys.CART_DESTROYED, PersistentDataType.BYTE);
     }
 
-    /** True when the marked cart sits anywhere in the player's inventory. */
+    /** True when the marked cart sits anywhere in the player's inventory or cursor. */
     public static boolean holds(Player player, String cartId) {
         for (ItemStack item : player.getInventory().getContents()) {
             if (cartId.equals(cartIdOf(item))) {
                 return true;
             }
         }
-        return false;
+        return cartId.equals(cartIdOf(player.getItemOnCursor()));
     }
 
-    /** Takes the marked cart out of the player's inventory; returns whether one was found. */
+    /** Takes the marked cart out of the player's inventory or cursor; returns whether one was found. */
     public static boolean take(Player player, String cartId) {
-        ItemStack[] contents = player.getInventory().getContents();
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] contents = inventory.getContents();
         boolean removed = false;
         for (int slot = 0; slot < contents.length; slot++) {
-            if (cartId.equals(cartIdOf(contents[slot]))) {
-                player.getInventory().setItem(slot, null);
+            ItemStack item = contents[slot];
+            if (cartId.equals(cartIdOf(item))) {
+                if (!removed && item.getAmount() > 1) {
+                    item.setAmount(item.getAmount() - 1);
+                } else {
+                    inventory.setItem(slot, null);
+                }
                 removed = true;
             }
         }
+        ItemStack cursor = player.getItemOnCursor();
+        if (cartId.equals(cartIdOf(cursor))) {
+            player.setItemOnCursor(null);
+            removed = true;
+        }
         return removed;
+    }
+
+    /**
+     * Removes any server-issued minecart items in the player's inventory whose
+     * {@code cartId} does not match {@code activeCartId}. Returns how many slots were purged.
+     */
+    public static int purgeStaleItems(Player player, @Nullable String activeCartId) {
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] contents = inventory.getContents();
+        int purged = 0;
+        for (int slot = 0; slot < contents.length; slot++) {
+            String id = cartIdOf(contents[slot]);
+            if (id != null && !id.equals(activeCartId)) {
+                inventory.setItem(slot, null);
+                purged++;
+            }
+        }
+        String cursorId = cartIdOf(player.getItemOnCursor());
+        if (cursorId != null && !cursorId.equals(activeCartId)) {
+            player.setItemOnCursor(null);
+            purged++;
+        }
+        return purged;
     }
 
     /**
@@ -153,26 +198,101 @@ public final class SpecialMineCart {
         location.getWorld().dropItemNaturally(location, item);
     }
 
+    public static String ownerName(@Nullable UUID owner) {
+        if (owner == null) {
+            return "未知玩家";
+        }
+        String name = Bukkit.getOfflinePlayer(owner).getName();
+        return name == null || name.isBlank() ? owner.toString().substring(0, 8) : name;
+    }
+
+    /**
+     * Re-applies the current {@code messages.yml} display name and lore onto an
+     * existing issued minecart item stack in place. Returns {@code true} when updated.
+     */
+    public static boolean refreshItem(@Nullable ItemStack item) {
+        if (cartIdOf(item) == null) {
+            return false;
+        }
+        UUID owner = ownerOf(item);
+        if (owner == null) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        decorate(meta, owner);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    /** Refreshes every issued minecart in the player's inventory and cursor so client tooltips update immediately. */
+    public static int refreshInventory(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] contents = inventory.getContents();
+        int updated = 0;
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (refreshItem(item)) {
+                inventory.setItem(slot, item);
+                updated++;
+            }
+        }
+        ItemStack cursor = player.getItemOnCursor();
+        if (refreshItem(cursor)) {
+            player.setItemOnCursor(cursor);
+            updated++;
+        }
+        return updated;
+    }
+
+    /** Hot-reloads the name and lore of issued minecarts held by all currently online players. */
+    public static void refreshOnlinePlayers() {
+        HammerCore core = HammerCore.getInstance();
+        if (core == null) {
+            return;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            ink.ziip.hammer.hammercore.api.util.Scheduler.runEntity(core, player, () -> {
+                if (player.isOnline()) {
+                    refreshInventory(player);
+                }
+            });
+        }
+    }
+
+    static List<String> expandLoreLines(List<String> configuredLines, String ownerName) {
+        if (configuredLines == null || configuredLines.isEmpty()) {
+            return List.of();
+        }
+        List<String> expanded = new ArrayList<>(configuredLines.size() + 2);
+        for (String raw : configuredLines) {
+            if (raw == null) {
+                continue;
+            }
+            String replaced = raw.replace("%player%", ownerName);
+            for (String segment : replaced.split("\\r?\\n|\\\\n", -1)) {
+                expanded.add(segment);
+            }
+        }
+        return expanded;
+    }
+
     private static void decorate(ItemMeta meta, UUID owner) {
         MessageManager messages = HammerCore.getInstance().getMessageManager();
         String name = messages.text("minecart.item-name");
-        if (!name.isBlank()) {
-            meta.displayName(LEGACY.deserialize(name));
-        }
-        List<String> lore = messages.lines("minecart.item-lore");
-        if (lore.isEmpty()) {
+        meta.displayName(name.isBlank() ? null : LegacyHolder.INSTANCE.deserialize(name));
+
+        List<String> expanded = expandLoreLines(messages.lines("minecart.item-lore"), ownerName(owner));
+        if (expanded.isEmpty()) {
+            meta.lore(null);
             return;
         }
-        String ownerName = ownerName(owner);
-        List<Component> lines = new ArrayList<>(lore.size());
-        for (String line : lore) {
-            lines.add(LEGACY.deserialize(line.replace("%player%", ownerName)));
+        List<Component> lines = new ArrayList<>(expanded.size());
+        for (String line : expanded) {
+            lines.add(LegacyHolder.INSTANCE.deserialize(line));
         }
         meta.lore(lines);
-    }
-
-    private static String ownerName(UUID owner) {
-        String name = Bukkit.getOfflinePlayer(owner).getName();
-        return name == null || name.isBlank() ? owner.toString().substring(0, 8) : name;
     }
 }

@@ -3,6 +3,7 @@ package ink.ziip.hammer.hammercore.manager;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.manager.BaseManager;
 import ink.ziip.hammer.hammercore.feature.cauldron.CauldronAutomation;
+import ink.ziip.hammer.hammercore.feature.rewards.EventRewards;
 import ink.ziip.hammer.hammercore.feature.temperature.ElementTemperature;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
@@ -11,6 +12,7 @@ import java.util.logging.Level;
 
 public final class FeatureManager extends BaseManager {
     private final HammerCore core;
+    private EventRewards rewards;
     private CauldronAutomation cauldron;
     private ElementTemperature temperature;
 
@@ -18,8 +20,13 @@ public final class FeatureManager extends BaseManager {
         this.core = core;
     }
 
+    public EventRewards rewards() {
+        return rewards;
+    }
+
     @Override
     public void load() {
+        rewards = EventRewards.start(core);
         if (availability("cauldron-interact") == null) {
             try {
                 cauldron = new CauldronAutomation(core, plugin("BreweryX"), config("cauldron-interact"));
@@ -45,6 +52,8 @@ public final class FeatureManager extends BaseManager {
 
     @Override
     public void unload() {
+        if (rewards != null) rewards.unRegister();
+        rewards = null;
         if (temperature != null) temperature.stop();
         if (cauldron != null) cauldron.stop();
         temperature = null;

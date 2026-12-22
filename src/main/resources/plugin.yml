@@ -19,6 +19,10 @@ softdepend:
   - ElementTemperature
   - Nexo
   - packetevents
+  - dynmap
+  - LuckPerms
+  - ItemEdit
+  - DeluxeTags
 commands:
   hammercore:
     description: Core command.
@@ -44,6 +48,7 @@ permissions:
     description: Grants all HammerCore administrative commands.
     default: op
     children:
+      hammercore.admin.landmark: true
       hammercore.admin.talk: true
       hammercore.admin.give-random-effect: true
       hammercore.admin.give-levitation-effect: true
@@ -58,6 +63,9 @@ permissions:
       hammercore.minecart.admin: true
       cauldroninteract.admin: true
       elementtemperature.admin: true
+  hammercore.rewards:
+    description: Claims pending event rewards for the current player.
+    default: true
   hammercore.restorevillagers:
     description: Restores optimised villagers to their original state.
     default: true

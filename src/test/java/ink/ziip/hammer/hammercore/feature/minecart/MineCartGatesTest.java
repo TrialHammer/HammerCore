@@ -9,6 +9,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MineCartGatesTest {
@@ -69,5 +71,35 @@ class MineCartGatesTest {
 
         assertTrue(MineCartGates.isGate("world", 7, 70, 7, "NOTE_BLOCK"));
         assertEquals(1, MineCartGates.size());
+    }
+
+    @Test
+    void persistsNexoIdAndStationMetadataAcrossReloads() {
+        MineCartStation station = new MineCartStation(
+                "line-9:Fanxiang", "饭香", "line-9", "地铁九号线", "world", 905.0, 53.0, 701.0);
+        MineCartGates.addOrUpdate("world", 904, 53, 700, "NOTE_BLOCK", "minecart_gate", station);
+
+        // Re-saving without an explicit station keeps the existing binding intact.
+        MineCartGates.addOrUpdate("world", 904, 53, 700, "NOTE_BLOCK", "minecart_gate", null);
+
+        MineCartGates.load(folder);
+
+        MineCartGates.Gate loaded = MineCartGates.gateAt("world", 904, 53, 700, "NOTE_BLOCK");
+        assertNotNull(loaded);
+        assertEquals("minecart_gate", loaded.nexoId());
+        assertEquals("line-9:Fanxiang", loaded.stationKey());
+        assertEquals("饭香", loaded.stationName());
+        assertEquals("地铁九号线", loaded.lineLabel());
+        assertEquals("饭香 · 地铁九号线", loaded.stationDisplay());
+        assertEquals(1, MineCartGates.countForStationName("饭香"));
+
+        assertTrue(MineCartGates.unbindStation("world", 904, 53, 700));
+        MineCartGates.load(folder);
+        MineCartGates.Gate unbound = MineCartGates.gateAt("world", 904, 53, 700, "NOTE_BLOCK");
+        assertNotNull(unbound);
+        assertEquals("minecart_gate", unbound.nexoId());
+        assertFalse(unbound.hasStation());
+        assertNull(unbound.stationName());
+        assertEquals(0, MineCartGates.countForStationName("饭香"));
     }
 }

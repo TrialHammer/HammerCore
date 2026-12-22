@@ -89,6 +89,20 @@
             <version>${protocollib.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>emanondev</groupId>
+            <artifactId>ItemEdit</artifactId>
+            <version>4.0.2</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/ItemEdit-4.0.2.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>net.luckperms</groupId>
+            <artifactId>luckperms-bukkit</artifactId>
+            <version>5.5.96</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/LuckPerms-Bukkit-5.5.96.jar</systemPath>
+        </dependency>
         <!-- BreweryX 3.7.1 is the current Paper 26.3-compatible Brewery
              plugin. Its release jar doubles as the compile-time API. -->
         <dependency>
@@ -124,6 +138,14 @@
             <version>1.30</version>
             <scope>system</scope>
             <systemPath>${project.basedir}/libs/Nexo-1.30.jar</systemPath>
+        </dependency>
+        <!-- Compile against the server's optional Dynmap Marker API. Do not bundle its classes. -->
+        <dependency>
+            <groupId>us.mikeprimm</groupId>
+            <artifactId>dynmap-api</artifactId>
+            <version>3.7</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/Dynmap-3.7.jar</systemPath>
         </dependency>
         <dependency>
             <groupId>com.github.retrooper</groupId>
@@ -214,6 +236,13 @@
             <version>1.18.8</version>
             <scope>test</scope>
         </dependency>
+        <!-- Paper bundles sqlite-jdbc at runtime; declare test scope for MineCartStatsStore unit tests. -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.49.1.0</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -222,6 +251,16 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes>
+                    <exclude>nexo-preset/**</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>nexo-preset/**</include>
+                </includes>
             </resource>
         </resources>
         <plugins>

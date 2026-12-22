@@ -13,6 +13,7 @@ public final class NexoIntegration {
     private final JavaPlugin core;
     private Listener furniture;
     private Listener fabricLoom;
+    private NexoMineCartGate mineCartGate;
     private Runnable stopShiftPackets;
     private NexoNoteBlocks noteBlocks;
 
@@ -68,6 +69,18 @@ public final class NexoIntegration {
         } catch (RuntimeException | LinkageError e) {
             core.getLogger().log(Level.WARNING, "Could not enable vanilla note block updates with Nexo", e);
         }
+        try {
+            mineCartGate = new NexoMineCartGate(core);
+            mineCartGate.installPresetIfNeeded(nexo.getDataFolder());
+            core.getServer().getPluginManager().registerEvents(mineCartGate, core);
+        } catch (RuntimeException | LinkageError e) {
+            if (mineCartGate != null) {
+                HandlerList.unregisterAll(mineCartGate);
+                mineCartGate.cleanup();
+                mineCartGate = null;
+            }
+            core.getLogger().log(Level.WARNING, "Could not enable Nexo minecart gate integration", e);
+        }
         if (plugin("InnovaNativeCompat") != null) {
             core.getLogger().warning("Remove the old InnovaNativeCompat.jar to activate HammerCore's furniture protection and recipe catalogue.");
             return;
@@ -98,6 +111,11 @@ public final class NexoIntegration {
         if (noteBlocks != null) {
             noteBlocks.close();
             noteBlocks = null;
+        }
+        if (mineCartGate != null) {
+            HandlerList.unregisterAll(mineCartGate);
+            mineCartGate.cleanup();
+            mineCartGate = null;
         }
         if (furniture != null) HandlerList.unregisterAll(furniture);
         furniture = null;
