@@ -2,12 +2,12 @@ package ink.ziip.hammer.hammercore.command.sub;
 
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.command.BaseSubCommand;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartDynmapBridge;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartGates;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartService;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartStation;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartStatsStore;
-import ink.ziip.hammer.hammercore.feature.minecart.MineCartTransitManager;
+import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartDynmapBridge;
+import ink.ziip.hammer.hammercore.feature.minecart.gate.MineCartGates;
+import ink.ziip.hammer.hammercore.feature.minecart.cart.MineCartService;
+import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStation;
+import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStatsStore;
+import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartTransitManager;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
 import ink.ziip.hammer.hammercore.manager.MessageManager;
 import org.bukkit.Bukkit;

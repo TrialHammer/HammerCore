@@ -54,9 +54,12 @@ class CauldronAutomationTest {
 
     @BeforeEach
     void setup() {
-        core = mock(HammerCore.class);
-        when(core.getName()).thenReturn("HammerCore");
-        when(core.namespace()).thenReturn("hammercore");
+        // Older Paper uses getName() for namespaced keys. Newer builds use namespace().
+        core = mock(HammerCore.class, call -> switch (call.getMethod().getName()) {
+            case "getName" -> "HammerCore";
+            case "namespace" -> "hammercore";
+            default -> RETURNS_DEFAULTS.answer(call);
+        });
         var server = mock(Server.class);
         when(core.getServer()).thenReturn(server);
         regionScheduler = mock(RegionScheduler.class);

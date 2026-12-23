@@ -241,3 +241,7 @@ gradle-app.setting
 
 # Generated release artifacts
 dist/
+
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar

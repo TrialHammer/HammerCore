@@ -1,5 +1,13 @@
 package ink.ziip.hammer.hammercore.feature.nexo;
 
+import ink.ziip.hammer.hammercore.feature.nexo.block.NexoNoteBlocks;
+import ink.ziip.hammer.hammercore.feature.nexo.catalog.NexoFabricLoom;
+import ink.ziip.hammer.hammercore.feature.nexo.catalog.NexoRecipeCatalog;
+import ink.ziip.hammer.hammercore.feature.nexo.furniture.NexoFurnitureProtection;
+import ink.ziip.hammer.hammercore.feature.nexo.gate.NexoMineCartGate;
+import ink.ziip.hammer.hammercore.feature.nexo.glyph.NexoBuiltinGlyphs;
+import ink.ziip.hammer.hammercore.feature.nexo.glyph.NexoShiftPackets;
+
 import org.bukkit.ChatColor;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;

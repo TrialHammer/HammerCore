@@ -2,6 +2,12 @@
 
 给 Paper 或 Folia 生存服加上保护、快捷动作和插件联动。它可以限制反复刷袭击、恢复经过 AntiVillagerLag 优化的村民，并把菜单或御术动作绑定到常用按键。
 
+## 构建
+
+使用 JDK 25 与 Gradle 9.5.0，在备齐[编译依赖](docs/building.md)后执行
+`./gradlew test build`，产物为 `build/libs/HammerCore-1.4.0-26.4.1.jar`。
+插件声明 API 1.21.4，支持 Folia，使用 Java 21 字节码。Paper 26.4.1 需要 Java 25。
+
 ## 安装
 
 把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [专属矿车与闸机](docs/minecart.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
