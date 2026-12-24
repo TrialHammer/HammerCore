@@ -1,41 +1,34 @@
 # HammerCore
 
-给 Paper 或 Folia 生存服加上保护、快捷动作和插件联动。它可以限制反复刷袭击、恢复经过 AntiVillagerLag 优化的村民，并把菜单或御术动作绑定到常用按键。
+HammerCore 为 Paper 和 Folia 提供专属矿车、世界保护、信息栏和跨插件联动。插件声明 API 1.21.4，默认构建面向 Paper 26.4.1，部署前请核对服务端和各联动插件的版本。
 
-## 构建
+## 安装与配置
 
-使用 JDK 25 与 Gradle 9.5.0，在备齐[编译依赖](docs/building.md)后执行
-`./gradlew test build`，产物为 `build/libs/HammerCore-1.4.0-26.4.1.jar`。
-插件声明 API 1.21.4，支持 Folia，使用 Java 21 字节码。Paper 26.4.1 需要 Java 25。
+停服后将[构建产物](docs/building.md)放入 `plugins/`，启动后在 `plugins/HammerCore/` 调整 `config.yml` 和 `messages.yml`。开放给玩家前，先核对世界名、重生点、保护范围和快捷操作执行的命令。`settings.enabled` 控制功能总开关。
 
-## 安装
-
-把与你的服务端版本匹配的 JAR 放入 `plugins/` 后启动。基础功能可独立运行。在 `plugins/HammerCore/` 编辑功能和文字，再用 `/hammercore reload` 应用。坏 YAML 或高版本配置不会取代当前设置，迁移前的文件留在同目录。[构建](docs/building.md) · [专属矿车与闸机](docs/minecart.md) · [功能配置](src/main/resources/config.yml) · [玩家文案](src/main/resources/messages.yml)
-
-## 只装需要的联动
-
-| 需求 | 额外插件 |
+| 配置段 | 用途 |
 | --- | --- |
-| 酿造锅自动化 | BreweryX |
-| 火宗、水宗校正季节温度 | ProjectKorra、RealisticSeasons |
-| 动作栏中的占位符 | PlaceholderAPI |
-| 基岩版专用处理 | Floodgate |
-| 数据包过滤 | ProtocolLib。没装时动作栏改用 Paper 原生方式 |
-| Innova 配方目录、字形和可选地铁闸机方块 | [Nexo 与可选 PacketEvents](docs/innova.md) · [专属矿车与闸机](docs/minecart.md) |
-| 地铁站点关联与客流热力图 | dynmap（可选，生成默认折叠的 `地铁客流热力` 图层） |
-| 创建和管理展示框锁 | [CodFrame 的 TrialHammer 分支](https://github.com/TrialHammer/CodFrame)。没装时 HammerCore 只继续保护已标记的框 |
+| `world-protection`、`anti-raid-farm` | 按世界限制破坏与爆炸，设置袭击冷却及豁免权限 |
+| `info-bar`、`action-bar` | 调整显示内容和刷新周期，按需安装 PlaceholderAPI 和 Floodgate |
+| `util.quick-actions` | 设置换手、丢弃物品和使用时钟时触发的操作 |
+| `cauldron-interact` | 配合 BreweryX 自动加水、装瓶、投料和蒸馏 |
+| `element-temperature` | 配合 ProjectKorra 与 RealisticSeasons 修正火、水元素玩家的体温，默认跳过拥有 `elementtemperature.exempt` 权限的玩家 |
+| `minecart`、`nexo` | 配置[专属矿车与闸机](docs/minecart.md)及 [Nexo 配方与方块](docs/nexo.md) |
 
-| 命令 | 用途 | 权限 |
+## 命令与权限
+
+| 命令 | 权限 | 作用 |
 | --- | --- | --- |
-| `/hammercore admin landmark` | 切换个人地标维护模式，维护时右键和 Shift + 右键展示框均不传送，退出服务器自动关闭 | `hammercore.admin` 和 `hammercore.admin.landmark` |
-| `/hammercore rewards` | [领取尚未入包的活动幸运星](docs/event-rewards.md)，只可领取本人奖励 | `hammercore.rewards`（默认开放） |
-| `/hammercore status` | 查看功能状态 | `hammercore.status` |
-| `/hammercore minecart` | 领取服务器下发的专属矿车 | `hammercore.minecart` |
-| `/hammercore minecart recover` | 归还专属矿车并释放领取资格 | `hammercore.minecart` |
-| `/hammercore minecart stats [top\|routes\|station]` | 查看地铁站点热度排行与上下车路线统计 | `hammercore.minecart` |
-| `/hammercore minecart gate <add\|bind\|unbind\|auto-bind\|info\|list\|remove\|clear>` | 注册并管理闸机方块与地铁站点关联 | `hammercore.minecart.admin` |
-| `/hammercore reload` | 重读功能配置和文案 | `hammercore.reload` |
-| `/ci status` | 检查酿造联动 | `cauldroninteract.admin` |
-| `/elementtemp status` | 检查元素温度联动 | `elementtemperature.admin` |
+| `/menu` | 按 `util.quick-actions.menu-permission` 选择入口 | 打开菜单 |
+| `/hammercore minecart` | `hammercore.minecart` | 领取专属矿车 |
+| `/hammercore toggle minecart` | `hammercore.toggle` | 切换个人下车收车设置 |
+| `/hammercore rewards` | `hammercore.rewards` | 补领[活动奖励](docs/event-rewards.md) |
+| `/hammercore restorevillagers [半径]` | `hammercore.restorevillagers` | 恢复附近优化过的村民 |
+| `/hammercore ride [clean]` | `hammercore.ride` | 骑乘目标实体，或用 `clean` 移除自身乘客 |
+| `/hammercore say <文本>` | `hammercore.say` | 以当前玩家身份发送单个参数的聊天内容 |
+| `/hammercore admin <操作>` | `hammercore.admin` 和对应的 `hammercore.admin.<操作>` | 管理地标、代发聊天或触发指定特效 |
+| `/hammercore status`、`/hammercore reload` | `hammercore.status`、`hammercore.reload` | 查看状态、重载配置 |
+| `/cauldroninteract status`、`/ci reload` | `cauldroninteract.admin` | 检查酿造自动化、重载配置 |
+| `/elementtemp status`、`/elementtemp reload` | `elementtemperature.admin` | 检查体温修正、重载配置 |
 
-上述节点包含在 `hammercore.admin`，默认给 OP。
+`hammercore.admin` 汇总管理权限。通过 `/ci reload` 或 `/elementtemp reload` 重载时，还需 `hammercore.reload`。新增命令时同步更新 [plugin.yml](src/main/resources/plugin.yml) 与 `command/sub`，联动逻辑放在 `feature` 对应包中。

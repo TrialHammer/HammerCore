@@ -1,45 +1,23 @@
 # 构建 HammerCore
 
-## 准备编译依赖
+使用 JDK 25 和仓库内的 Gradle 9.5 包装器，Java 编译目标为 21。按 [settings.gradle.kts](../settings.gradle.kts) 在同级目录准备 `hammer-commons` 源码，构建通过复合构建解析 `ink.ziip.hammer:hammer-commons:0.2.0` 并将公共类打入插件。
 
-在仓库的 `libs/` 放置以下文件。它们不随插件打包，也不等于需要在服务端全装一遍。[Gradle 构建配置](../build.gradle.kts)
+## 编译依赖
 
-| 文件 | 编译用途 |
+Gradle 从 Maven 仓库或可选的本地 Paper 服务端 `libraries/` 目录解析依赖。按[构建脚本](../build.gradle.kts)在 `libs/` 准备下列 API，服务端只需安装实际启用的联动插件。
+
+| 用途 | 依赖版本 |
 | --- | --- |
-| `ItemEdit-4.0.2.jar` | 读取活动代币模板 |
-| `LuckPerms-Bukkit-5.5.96.jar` | 保存活动称号权限 |
-| `BreweryX-3.7.1.jar` | 酿造联动 |
-| `ProjectKorra-1.12.0.jar` | 御术联动 |
-| `CoreProtect-24.1.jar` | 日志联动 |
-| `Nexo-1.30.jar` | 物品与资源包联动 |
-| `Dynmap-3.7.jar` | 地图标记与地铁热力图联动 |
-| `packetevents-spigot-2.14.0.jar` | 数据包联动 |
-| `creative-api-1.15.4.jar` | Nexo 公开 API 的字形类型 |
-| `nexo-gui-api.jar` | 仅供编译的 GUI stub |
+| 酿造、御术与审计 | BreweryX 3.7.1、ProjectKorra 1.12.0、CoreProtect 24.1 |
+| 地图与奖励 | Dynmap 3.7、ItemEdit 4.0.2、LuckPerms Bukkit 5.5.96 |
+| 物品、字形与数据包 | Nexo 1.30、creative-api 1.15.4、PacketEvents Spigot 2.14.0、`nexo-gui-api.jar` |
 
-没有 GUI stub 时，将 `triumph-gui-3.2.0-SNAPSHOT.jar` 放入 `build-stubs/nexo-gui/`。
-Gradle 会通过 Python 3 调用 `relocate.py`，将重定位的编译依赖写入 `build/stubs/`。
-`scripts/build.sh` 也可在两者都缺失时从 TriumphTeam 获取源 JAR。不要在服务端安装 stub。
+缺少 GUI 接口包时，将 `triumph-gui-3.2.0-SNAPSHOT.jar` 放入 `build-stubs/nexo-gui/`。`generateGuiStub` 会调用 Python 3 重定位编译接口，生成的文件只供编译使用。
 
-## 构建和测试
-
-使用 JDK 25 和 Gradle 9.5.0 包装器。默认依赖为 Paper 26.4.1.build.76-alpha。
-本地依赖仓库按 `/servers/test/libraries`、`/servers/innova/libraries` 和本机 Maven 缓存的顺序查找。
-Lombok 仅参与编译。JUnit 5、Mockito 的 Java agent、Byte Buddy 和 SQLite 驱动仅用于测试。
-插件 JAR 不包含服务器或联动插件的类，`nexo-preset/` 资源原样打包。
+## 测试与打包
 
 ```bash
 ./gradlew test build
-bash scripts/build.sh
 ```
 
-Gradle 生成 `build/libs/HammerCore-1.4.0-26.4.1.jar`，脚本额外复制到同名的 `dist/` 文件。
-插件声明 API 1.21.4 和 Folia 支持，编译目标为 Java 21 字节码。
-服务端需要满足自身及所选联动插件的 Java 版本要求。以下两种命令可切换到较旧的 API：
-
-```bash
-./gradlew -PpaperVersion=1.21.4-R0.1-SNAPSHOT test build
-PAPER_API_VERSION=1.21.11 bash scripts/build.sh
-```
-
-部署 Innova 不需要自建额外兼容插件。见 [Innova 部署](innova.md)。
+默认 Paper API 为 `26.4.1.build.76-alpha`，输出 `build/libs/HammerCore-1.4.0-26.4.1.jar`。可用 `-PpaperVersion=1.21.4-R0.1-SNAPSHOT` 切换编译依赖，或运行 `bash scripts/build.sh` 将成品复制到 `dist/`。JUnit 5、Mockito 和测试用 SQLite 驱动均不随插件分发。
