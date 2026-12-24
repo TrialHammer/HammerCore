@@ -37,12 +37,26 @@ class NexoShiftTextTest {
     }
 
     @Test
-    void onlyRecognizesTargetMenuTitlesAndDoesNotTouchOtherText() {
-        assertTrue(NexoShiftText.isTagDisplayMenu(Component.text("\uEB25\uEB29\uEC0B")));
-        assertTrue(NexoShiftText.isTagDisplayMenu(Component.text("Innova | ").append(Component.text("个人信息"))));
-        assertFalse(NexoShiftText.isTagDisplayMenu(Component.text("\uEB25\uEB29\uEC07")));
+    void translatableArgumentsReceiveExplicitShiftFontWithoutTouchingUnrelatedText() {
+        Component taggedArg = Component.text("\uEB28\uEB29\uED75\uEB28\uEB29");
+        Component chat = Component.translatable("chat.type.text", taggedArg, Component.text("hello"));
+        Component styled = NexoShiftText.style(chat);
+        assertNotSame(chat, styled);
+        assertSame(styled, NexoShiftText.style(styled));
+
         var untouched = Component.text("spring \uED1D", NamedTextColor.GREEN).font(Key.key("nexo:default"));
         assertSame(untouched, NexoShiftText.style(untouched));
+        assertSame(Component.empty(), NexoShiftText.style(Component.empty()));
+        assertNull(NexoShiftText.style(null));
+    }
+
+    @Test
+    void upperContainerSlotsCoversGenericChestRowsOnly() {
+        assertEquals(0, NexoShiftText.upperContainerSlots(-1));
+        assertEquals(9, NexoShiftText.upperContainerSlots(0));
+        assertEquals(27, NexoShiftText.upperContainerSlots(2));
+        assertEquals(54, NexoShiftText.upperContainerSlots(5));
+        assertEquals(0, NexoShiftText.upperContainerSlots(6));
     }
 
     private static Part part(String content, String font) {

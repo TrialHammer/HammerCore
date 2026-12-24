@@ -29,7 +29,7 @@ import java.util.logging.Logger;
 public final class NexoShiftPackets extends PacketListenerAbstract {
     private final Logger log;
     private final AtomicBoolean loggedFailure = new AtomicBoolean();
-    private final Map<UUID, TagWindow> tagWindows = new ConcurrentHashMap<>();
+    private final Map<UUID, ContainerWindow> containerWindows = new ConcurrentHashMap<>();
 
     private NexoShiftPackets(Logger log) {
         super(PacketListenerPriority.HIGHEST);
@@ -42,7 +42,7 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
         manager.registerListener(listener);
         return () -> {
             manager.unregisterListener(listener);
-            listener.tagWindows.clear();
+            listener.containerWindows.clear();
         };
     }
 
@@ -96,6 +96,18 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
                     var packet = new WrapperPlayServerPlayerListHeaderAndFooter(event);
                     yield replace(packet.getHeader(), packet::setHeader) | replace(packet.getFooter(), packet::setFooter);
                 }
+                case PLAYER_INFO_UPDATE -> playerInfoUpdate(event);
+                case SCOREBOARD_OBJECTIVE -> {
+                    var packet = new WrapperPlayServerScoreboardObjective(event);
+                    var mode = packet.getMode();
+                    yield (mode == WrapperPlayServerScoreboardObjective.ObjectiveMode.CREATE
+                            || mode == WrapperPlayServerScoreboardObjective.ObjectiveMode.UPDATE)
+                            && replace(packet.getDisplayName(), packet::setDisplayName);
+                }
+                case UPDATE_SCORE -> {
+                    var packet = new WrapperPlayServerUpdateScore(event);
+                    yield replace(packet.getEntityDisplayName(), packet::setEntityDisplayName);
+                }
                 case TEAMS -> {
                     var info = new WrapperPlayServerTeams(event).getTeamInfo().orElse(null);
                     yield info != null && (replace(info.getDisplayName(), info::setDisplayName)
@@ -111,16 +123,27 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
         }
     }
 
+    private static boolean playerInfoUpdate(PacketSendEvent event) {
+        var packet = new WrapperPlayServerPlayerInfoUpdate(event);
+        if (!packet.getActions().contains(WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_DISPLAY_NAME)) {
+            return false;
+        }
+        boolean changed = false;
+        for (var entry : packet.getEntries()) {
+            changed |= replace(entry.getDisplayName(), entry::setDisplayName);
+        }
+        return changed;
+    }
+
     private boolean openWindow(PacketSendEvent event) {
         var packet = new WrapperPlayServerOpenWindow(event);
         UUID uuid = event.getUser().getUUID();
         if (uuid != null) {
-            int type = packet.getType();
-            if (type >= 0 && type < 6 && NexoShiftText.isTagDisplayMenu(packet.getTitle())) {
-                // Generic 9x1 through 9x6 containers. Never restyle the player's lower inventory.
-                tagWindows.put(uuid, new TagWindow(packet.getContainerId(), (type + 1) * 9));
+            int slots = NexoShiftText.upperContainerSlots(packet.getType());
+            if (slots > 0) {
+                containerWindows.put(uuid, new ContainerWindow(packet.getContainerId(), slots));
             } else {
-                tagWindows.remove(uuid);
+                containerWindows.remove(uuid);
             }
         }
         return replace(packet.getTitle(), packet::setTitle);
@@ -128,23 +151,23 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
 
     private boolean clearWindow(PacketSendEvent event) {
         UUID uuid = event.getUser().getUUID();
-        if (uuid != null) tagWindows.remove(uuid);
+        if (uuid != null) containerWindows.remove(uuid);
         return false;
     }
 
     private boolean closeWindow(PacketSendEvent event) {
         UUID uuid = event.getUser().getUUID();
         if (uuid != null) {
-            TagWindow window = tagWindows.get(uuid);
+            ContainerWindow window = containerWindows.get(uuid);
             if (window != null && window.id() == new WrapperPlayServerCloseWindow(event).getWindowId()) {
-                tagWindows.remove(uuid, window);
+                containerWindows.remove(uuid, window);
             }
         }
         return false;
     }
 
     private boolean windowItems(PacketSendEvent event) {
-        TagWindow window = currentWindow(event);
+        ContainerWindow window = currentWindow(event);
         if (window == null) return false;
         var packet = new WrapperPlayServerWindowItems(event);
         if (packet.getWindowId() != window.id()) return false;
@@ -164,7 +187,7 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
     }
 
     private boolean setSlot(PacketSendEvent event) {
-        TagWindow window = currentWindow(event);
+        ContainerWindow window = currentWindow(event);
         if (window == null) return false;
         var packet = new WrapperPlayServerSetSlot(event);
         if (packet.getWindowId() != window.id() || packet.getSlot() < 0 || packet.getSlot() >= window.slots()) return false;
@@ -175,15 +198,15 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
         return true;
     }
 
-    private TagWindow currentWindow(PacketSendEvent event) {
+    private ContainerWindow currentWindow(PacketSendEvent event) {
         UUID uuid = event.getUser().getUUID();
-        return uuid == null ? null : tagWindows.get(uuid);
+        return uuid == null ? null : containerWindows.get(uuid);
     }
 
     @Override
     public void onUserDisconnect(UserDisconnectEvent event) {
         UUID uuid = event.getUser().getUUID();
-        if (uuid != null) tagWindows.remove(uuid);
+        if (uuid != null) containerWindows.remove(uuid);
     }
 
     private static ItemStack styleItem(ItemStack item) {
@@ -225,5 +248,5 @@ public final class NexoShiftPackets extends PacketListenerAbstract {
         return true;
     }
 
-    private record TagWindow(int id, int slots) {}
+    private record ContainerWindow(int id, int slots) {}
 }

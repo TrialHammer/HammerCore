@@ -11,7 +11,7 @@
 | `NexoRecipeCatalog`、`NexoCatalogRecipeView` | 读取 Nexo 注册的物品和配方，提供只读预览 |
 | `NexoFurnitureProtection` | 对带有归属标记的家具，仅允许所有者或具有 `codframe.admin` 的玩家破坏、损伤或旋转 |
 | `NexoFabricLoom` | 织机交易和预览共用配方规则 |
-| `NexoBuiltinGlyphs`、`NexoShiftPackets` | 识别适配的字形布局后，通过 PacketEvents 为旧文本指定偏移字体，缺少依赖时沿用默认字体 |
+| `NexoBuiltinGlyphs`、`NexoShiftPackets` | 识别适配的字形布局后，通过 PacketEvents 为容器上半区、聊天、HUD、Tab 列表与计分板中的旧文本指定偏移字体，缺少依赖时沿用默认字体 |
 | `NexoMineCartGate` | 按预设和方块 ID 注册[地铁闸机](minecart.md) |
 
 ## 保留原版红石更新
