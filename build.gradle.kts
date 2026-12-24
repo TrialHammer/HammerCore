@@ -65,8 +65,17 @@ val generateGuiStub = tasks.register<Exec>("generateGuiStub") {
     commandLine("python3", relocate, input, output)
 }
 
+// The commons root JAR already contains its core, dialog and NMS modules.
+val bundledCommons by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 val paperVersion = providers.gradleProperty("paperVersion").getOrElse("26.4.1.build.76-alpha")
 dependencies {
+    bundledCommons("ink.ziip.hammer:hammer-commons:0.2.0")
+    implementation(files(bundledCommons))
+
     provided("io.papermc.paper:paper-api:$paperVersion") { isTransitive = false }
     provided("net.kyori:adventure-api:5.2.0") { isTransitive = false }
     provided("net.kyori:adventure-key:5.2.0") { isTransitive = false }
@@ -135,4 +144,8 @@ tasks.processResources {
     inputs.property("release", release)
     filesMatching("plugin.yml") { expand("release" to release) }
 }
-tasks.jar { archiveVersion.set(release) }
+tasks.jar {
+    archiveVersion.set(release)
+    dependsOn(bundledCommons)
+    from({ bundledCommons.map { zipTree(it) } }) { include("ink/ziip/hammer/commons/**") }
+}

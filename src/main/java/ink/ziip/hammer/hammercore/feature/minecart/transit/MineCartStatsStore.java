@@ -1,15 +1,13 @@
 package ink.ziip.hammer.hammercore.feature.minecart.transit;
 
+import ink.ziip.hammer.commons.storage.SqliteWalDatabase;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -121,8 +119,7 @@ public final class MineCartStatsStore implements AutoCloseable {
         final LongAdder tapOuts = new LongAdder();
     }
 
-    private final Path dbPath;
-    private final String jdbcUrl;
+    private final SqliteWalDatabase database;
     private final Logger logger;
     private final boolean asyncWrites;
     private final ExecutorService writer;
@@ -133,8 +130,7 @@ public final class MineCartStatsStore implements AutoCloseable {
     private volatile boolean available;
 
     public MineCartStatsStore(Path dbPath, @Nullable Logger logger, boolean asyncWrites) {
-        this.dbPath = dbPath;
-        this.jdbcUrl = "jdbc:sqlite:" + dbPath.toAbsolutePath();
+        this.database = new SqliteWalDatabase(dbPath);
         this.logger = logger != null ? logger : Logger.getLogger(MineCartStatsStore.class.getName());
         this.asyncWrites = asyncWrites;
         this.writer = asyncWrites ? Executors.newSingleThreadExecutor(runnable -> {
@@ -146,17 +142,8 @@ public final class MineCartStatsStore implements AutoCloseable {
 
     public void open() {
         try {
-            Files.createDirectories(dbPath.getParent());
-            try {
-                Class.forName("org.sqlite.JDBC");
-            } catch (ClassNotFoundException ignored) {
-                // ServiceLoader may still resolve the JDBC driver if present.
-            }
-            try (Connection conn = DriverManager.getConnection(jdbcUrl);
-                 Statement stmt = conn.createStatement()) {
-                stmt.execute("PRAGMA journal_mode=WAL;");
-                stmt.execute("PRAGMA synchronous=NORMAL;");
-                stmt.execute("""
+            database.initializeSchema(List.of(
+                    """
                         CREATE TABLE IF NOT EXISTS minecart_trips (
                             id INTEGER PRIMARY KEY AUTOINCREMENT,
                             player_uuid TEXT NOT NULL,
@@ -171,9 +158,9 @@ public final class MineCartStatsStore implements AutoCloseable {
                             ended_at INTEGER NOT NULL,
                             close_type TEXT NOT NULL
                         );
-                        """);
-                stmt.execute("CREATE INDEX IF NOT EXISTS idx_minecart_trips_ended ON minecart_trips(ended_at);");
-                stmt.execute("""
+                        """,
+                    "CREATE INDEX IF NOT EXISTS idx_minecart_trips_ended ON minecart_trips(ended_at);",
+                    """
                         CREATE TABLE IF NOT EXISTS minecart_gate_taps (
                             gate_key TEXT PRIMARY KEY,
                             station_name TEXT NOT NULL,
@@ -181,13 +168,12 @@ public final class MineCartStatsStore implements AutoCloseable {
                             tap_outs INTEGER NOT NULL DEFAULT 0,
                             updated_at INTEGER NOT NULL
                         );
-                        """);
-            }
+                        """));
             available = true;
             reloadCaches(System.currentTimeMillis());
         } catch (Exception exception) {
             available = false;
-            logger.log(Level.WARNING, "Could not open SQLite metro stats store at " + dbPath + "; keeping stats in memory only", exception);
+            logger.log(Level.WARNING, "Could not open SQLite metro stats store at " + database.file() + "; keeping stats in memory only", exception);
         }
     }
 
@@ -197,7 +183,7 @@ public final class MineCartStatsStore implements AutoCloseable {
         gateTaps.clear();
         long cutoff = nowMillis - SEVEN_DAYS_MILLIS;
 
-        try (Connection conn = DriverManager.getConnection(jdbcUrl)) {
+        try (Connection conn = database.openConnection()) {
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT origin_name, dest_name, started_at, ended_at FROM minecart_trips");
                  ResultSet rs = ps.executeQuery()) {
@@ -302,7 +288,7 @@ public final class MineCartStatsStore implements AutoCloseable {
                     tap_outs = minecart_gate_taps.tap_outs + 1,
                     updated_at = excluded.updated_at;
                 """;
-        try (Connection conn = DriverManager.getConnection(jdbcUrl);
+        try (Connection conn = database.openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, gateKey);
             ps.setString(2, stationName);
@@ -322,7 +308,7 @@ public final class MineCartStatsStore implements AutoCloseable {
                     started_at, ended_at, close_type
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
-        try (Connection conn = DriverManager.getConnection(jdbcUrl);
+        try (Connection conn = database.openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, trip.playerUuid().toString());
             ps.setString(2, trip.playerName());
