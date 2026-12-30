@@ -1,7 +1,5 @@
 package ink.ziip.hammer.hammercore.feature.nexo;
 
-import com.nexomc.nexo.api.events.NexoMechanicsRegisteredEvent;
-import ink.ziip.hammer.hammercore.feature.nexo.block.NexoNoteBlocks;
 import ink.ziip.hammer.hammercore.feature.nexo.catalog.NexoFabricLoom;
 import ink.ziip.hammer.hammercore.feature.nexo.catalog.NexoRecipeCatalog;
 import ink.ziip.hammer.hammercore.feature.nexo.furniture.NexoFurnitureProtection;
@@ -10,7 +8,6 @@ import ink.ziip.hammer.hammercore.feature.nexo.glyph.NexoBuiltinGlyphs;
 import ink.ziip.hammer.hammercore.feature.nexo.glyph.NexoShiftPackets;
 
 import org.bukkit.ChatColor;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
@@ -21,12 +18,10 @@ import java.util.logging.Level;
 /** Keeps all optional Nexo class references behind the plugin-availability check. */
 public final class NexoIntegration {
     private final JavaPlugin core;
-    private Listener mechanicsReloadListener;
     private Listener furniture;
     private Listener fabricLoom;
     private NexoMineCartGate mineCartGate;
     private Runnable stopShiftPackets;
-    private NexoNoteBlocks noteBlocks;
 
     public NexoIntegration(JavaPlugin core) {
         this.core = core;
@@ -57,13 +52,6 @@ public final class NexoIntegration {
             } catch (RuntimeException | LinkageError e) {
                 core.getLogger().log(Level.WARNING, "Could not enable explicit Innova shift fonts", e);
             }
-            try {
-                mechanicsReloadListener = new MechanicsReloadBridge();
-                core.getServer().getPluginManager().registerEvents(mechanicsReloadListener, core);
-            } catch (RuntimeException | LinkageError e) {
-                mechanicsReloadListener = null;
-                core.getLogger().log(Level.WARNING, "Could not bind Nexo mechanics reload listener", e);
-            }
         }
         refreshGameplay();
     }
@@ -78,7 +66,6 @@ public final class NexoIntegration {
         });
         Plugin nexo = plugin("Nexo");
         if (nexo == null || !nexo.isEnabled() || !core.getConfig().getBoolean("settings.enabled", true)) return;
-        installNoteBlocks(nexo);
         try {
             mineCartGate = new NexoMineCartGate(core);
             mineCartGate.installPresetIfNeeded(nexo.getDataFolder());
@@ -109,36 +96,7 @@ public final class NexoIntegration {
         }
     }
 
-    private void installNoteBlocks(Plugin nexo) {
-        if (noteBlocks != null) {
-            noteBlocks.close();
-            noteBlocks = null;
-        }
-        try {
-            boolean enabled = core.getConfig().getBoolean("nexo.note-blocks-enabled", true);
-            var sites = core.getConfig().getList("nexo.vanilla-note-blocks", java.util.List.of());
-            boolean automatic = core.getConfig().getBoolean("nexo.automatic-redstone", false);
-            noteBlocks = NexoNoteBlocks.install(core, nexo, sites, automatic, enabled);
-            if (noteBlocks != null) {
-                if (noteBlocks.isIsolatedMode()) {
-                    core.getLogger().info("Enabled state-isolated vanilla note blocks with Nexo (zero custom-block state overlap; "
-                            + sites.size() + " legacy locations tracked).");
-                } else {
-                    core.getLogger().warning("Paper block-updates.disable-noteblock-updates is false! "
-                            + "Set it to true in config/paper-global.yml so vanilla note blocks never flash into Nexo custom blocks. "
-                            + "Fallback redstone filter active (" + sites.size() + " locations, automatic=" + automatic + ").");
-                }
-            }
-        } catch (RuntimeException | LinkageError e) {
-            core.getLogger().log(Level.WARNING, "Could not enable vanilla note block integration with Nexo", e);
-        }
-    }
-
     public void stop() {
-        if (mechanicsReloadListener != null) {
-            HandlerList.unregisterAll(mechanicsReloadListener);
-            mechanicsReloadListener = null;
-        }
         if (stopShiftPackets != null) {
             stopShiftPackets.run();
             stopShiftPackets = null;
@@ -147,10 +105,6 @@ public final class NexoIntegration {
     }
 
     private void stopGameplay() {
-        if (noteBlocks != null) {
-            noteBlocks.close();
-            noteBlocks = null;
-        }
         if (mineCartGate != null) {
             HandlerList.unregisterAll(mineCartGate);
             mineCartGate.cleanup();
@@ -164,15 +118,5 @@ public final class NexoIntegration {
 
     private Plugin plugin(String name) {
         return core.getServer().getPluginManager().getPlugin(name);
-    }
-
-    private final class MechanicsReloadBridge implements Listener {
-        @EventHandler
-        public void onMechanicsRegistered(NexoMechanicsRegisteredEvent event) {
-            Plugin nexo = plugin("Nexo");
-            if (nexo != null && nexo.isEnabled() && core.getConfig().getBoolean("settings.enabled", true)) {
-                installNoteBlocks(nexo);
-            }
-        }
     }
 }

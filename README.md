@@ -13,7 +13,7 @@ HammerCore 为 Paper 和 Folia 提供专属矿车、世界保护、信息栏和�
 | `util.quick-actions` | 设置换手、丢弃物品和使用时钟时触发的操作 |
 | `cauldron-interact` | 配合 BreweryX 自动加水、装瓶、投料和蒸馏 |
 | `element-temperature` | 配合 ProjectKorra 与 RealisticSeasons 修正火、水元素玩家的体温，默认跳过拥有 `elementtemperature.exempt` 权限的玩家 |
-| `minecart`、`nexo` | 配置[专属矿车与闸机](docs/minecart.md)及 [Nexo 配方与方块](docs/nexo.md) |
+| `minecart` | 配置[专属矿车与闸机](docs/minecart.md)及 [Nexo 配方与方块](docs/nexo.md) |
 
 ## 命令与权限
 

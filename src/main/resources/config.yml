@@ -5,14 +5,6 @@ settings:
   enabled: true
   debug: false
 
-# Nexo note block integration. Recommended: set Paper block-updates.disable-noteblock-updates to true
-# so vanilla note blocks stay at harp/0/false (zero Nexo block state collisions) while HammerCore
-# drives redstone music, BUD pistons, observers and TNT duplicators via chunk PDC.
-nexo:
-  note-blocks-enabled: true
-  automatic-redstone: false
-  vanilla-note-blocks: []
-
 # BreweryX automation. Requires BreweryX. The hoe-upgrade requirement is optional.
 cauldron-interact:
   enabled: true

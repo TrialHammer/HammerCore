@@ -1,5 +1,6 @@
 package ink.ziip.hammer.hammercore.feature.nexo.gate;
 
+import com.nexomc.customblockdata.CustomBlockData;
 import com.nexomc.nexo.api.NexoBlocks;
 import com.nexomc.nexo.api.NexoItems;
 import com.nexomc.nexo.api.events.custom_block.NexoBlockBreakEvent;
@@ -15,10 +16,13 @@ import ink.ziip.hammer.hammercore.feature.minecart.gate.MineCartGates;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStation;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStatsStore;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartTransitManager;
-import ink.ziip.hammer.hammercore.feature.nexo.block.NexoNoteBlocks;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
+import org.bukkit.Instrument;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Note;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.type.NoteBlock;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -30,6 +34,8 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -241,7 +247,7 @@ public final class NexoMineCartGate implements Listener {
         if (gate == null) {
             // Never auto-anchor unregistered note blocks on player click; heal drifted vanilla note blocks instead.
             event.setCanToggleLight(Event.Result.DENY);
-            healUnregisteredGateNoteBlock(block);
+            restoreDriftedNoteBlock(block);
             return;
         }
 
@@ -276,7 +282,7 @@ public final class NexoMineCartGate implements Listener {
         if (!isRegistered) {
             String nexoId = canonicalBlockId(event.getMechanic());
             if (ConfigManager.MINECART_NEXO_GATE_ENABLED && isConfiguredGateBlock(nexoId)) {
-                healUnregisteredGateNoteBlock(block);
+                restoreDriftedNoteBlock(block);
             }
             return;
         }
@@ -306,13 +312,30 @@ public final class NexoMineCartGate implements Listener {
         }
         String nexoId = canonicalBlockId(NexoBlocks.customBlockMechanic(block));
         if (isConfiguredGateBlock(nexoId)) {
-            healUnregisteredGateNoteBlock(block);
+            restoreDriftedNoteBlock(block);
         }
     }
 
-    private void healUnregisteredGateNoteBlock(Block block) {
+    private void restoreDriftedNoteBlock(Block block) {
         Plugin nexo = core.getServer().getPluginManager().getPlugin("Nexo");
-        NexoNoteBlocks.restoreCorruptedNoteBlock(nexo, block);
+        if (nexo == null || block.getType() != Material.NOTE_BLOCK || !(block.getBlockData() instanceof NoteBlock current)) {
+            return;
+        }
+        PersistentDataContainer pdc = new CustomBlockData(block, nexo);
+        NamespacedKey noteKey = new NamespacedKey(nexo, "note");
+        NamespacedKey poweredKey = new NamespacedKey(nexo, "powered");
+        byte pitch = current.getNote().getId();
+        if (!pdc.has(noteKey, PersistentDataType.BYTE) && pitch > 0 && pitch < 25) {
+            pdc.set(noteKey, PersistentDataType.BYTE, pitch);
+        }
+        if (!pdc.has(poweredKey, PersistentDataType.BOOLEAN) && current.isPowered()) {
+            pdc.set(poweredKey, PersistentDataType.BOOLEAN, true);
+        }
+        NoteBlock clean = (NoteBlock) Material.NOTE_BLOCK.createBlockData();
+        clean.setInstrument(Instrument.PIANO);
+        clean.setNote(new Note(0));
+        clean.setPowered(false);
+        block.setBlockData(clean, false);
     }
 
     @Nullable
