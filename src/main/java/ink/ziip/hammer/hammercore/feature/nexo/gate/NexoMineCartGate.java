@@ -10,12 +10,14 @@ import com.nexomc.nexo.mechanics.custom_block.noteblock.NoteBlockMechanic;
 import com.nexomc.nexo.mechanics.custom_block.noteblock.directional.DirectionalBlock;
 import ink.ziip.hammer.hammercore.HammerCore;
 import ink.ziip.hammer.hammercore.api.util.Scheduler;
-import ink.ziip.hammer.hammercore.feature.minecart.gate.MineCartGates;
 import ink.ziip.hammer.hammercore.feature.minecart.cart.MineCartService;
+import ink.ziip.hammer.hammercore.feature.minecart.gate.MineCartGates;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStation;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartStatsStore;
 import ink.ziip.hammer.hammercore.feature.minecart.transit.MineCartTransitManager;
+import ink.ziip.hammer.hammercore.feature.nexo.block.NexoNoteBlocks;
 import ink.ziip.hammer.hammercore.manager.ConfigManager;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -25,7 +27,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,7 +54,9 @@ import java.util.stream.Stream;
  * <p>Placing any configured Nexo gate block automatically registers it as a
  * turnstile and binds it to the nearest Dynmap metro station. Directional
  * {@code FURNACE} NoteBlock child variants ({@code _north/_south/_east/_west})
- * are normalized back to their parent item id.</p>
+ * are normalized back to their parent item id. Unregistered note blocks whose
+ * vanilla state previously drifted onto a gate variation are never auto-anchored
+ * on click and instead heal back into vanilla note blocks.</p>
  */
 public final class NexoMineCartGate implements Listener {
 
@@ -227,26 +234,33 @@ public final class NexoMineCartGate implements Listener {
         if (!isConfiguredGateBlock(nexoId)) {
             return;
         }
-        event.setCanToggleLight(Event.Result.DENY);
-        event.setCancelled(true);
-        if (event.getHand() != null && event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
 
         Block block = event.getBlock();
         String world = block.getWorld().getName();
         MineCartGates.Gate gate = MineCartGates.gateAt(world, block.getX(), block.getY(), block.getZ(), block.getType().name());
         if (gate == null) {
-            // Self-heal blocks placed via WorldEdit / schematics on first player click.
-            MineCartStation station = MineCartTransitManager.findNearestStationForGate(block);
-            gate = MineCartGates.addOrUpdate(world, block.getX(), block.getY(), block.getZ(),
-                    block.getType().name(), nexoId, station);
-            MineCartStatsStore stats = MineCartTransitManager.stats();
-            if (stats != null) {
-                stats.markDirty();
-            }
+            // Never auto-anchor unregistered note blocks on player click; heal drifted vanilla note blocks instead.
+            event.setCanToggleLight(Event.Result.DENY);
+            healUnregisteredGateNoteBlock(block);
+            return;
+        }
+
+        event.setCanToggleLight(Event.Result.DENY);
+        event.setCancelled(true);
+        if (event.getHand() != null && event.getHand() != EquipmentSlot.HAND) {
+            return;
         }
         MineCartService.useAtGate(event.getPlayer(), gate);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDamageUnregisteredGate(BlockDamageEvent event) {
+        healIfUnregisteredGateBlock(event.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPreBreakUnregisteredGate(BlockBreakEvent event) {
+        healIfUnregisteredGateBlock(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -258,10 +272,12 @@ public final class NexoMineCartGate implements Listener {
         }
         Block block = event.getBlock();
         String world = block.getWorld().getName();
-        String nexoId = canonicalBlockId(event.getMechanic());
         boolean isRegistered = MineCartGates.isGate(world, block.getX(), block.getY(), block.getZ(), block.getType().name());
-        boolean isNexoGate = ConfigManager.MINECART_NEXO_GATE_ENABLED && isConfiguredGateBlock(nexoId);
-        if (!isRegistered && !isNexoGate) {
+        if (!isRegistered) {
+            String nexoId = canonicalBlockId(event.getMechanic());
+            if (ConfigManager.MINECART_NEXO_GATE_ENABLED && isConfiguredGateBlock(nexoId)) {
+                healUnregisteredGateNoteBlock(block);
+            }
             return;
         }
         Player player = event.getPlayer();
@@ -281,6 +297,24 @@ public final class NexoMineCartGate implements Listener {
         }
     }
 
+    private void healIfUnregisteredGateBlock(Block block) {
+        if (!featureActive() || block.getType() != Material.NOTE_BLOCK) {
+            return;
+        }
+        if (MineCartGates.isGate(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(), block.getType().name())) {
+            return;
+        }
+        String nexoId = canonicalBlockId(NexoBlocks.customBlockMechanic(block));
+        if (isConfiguredGateBlock(nexoId)) {
+            healUnregisteredGateNoteBlock(block);
+        }
+    }
+
+    private void healUnregisteredGateNoteBlock(Block block) {
+        Plugin nexo = core.getServer().getPluginManager().getPlugin("Nexo");
+        NexoNoteBlocks.restoreCorruptedNoteBlock(nexo, block);
+    }
+
     @Nullable
     static String canonicalBlockId(@Nullable CustomBlockMechanic mechanic) {
         if (mechanic == null) {
@@ -295,12 +329,17 @@ public final class NexoMineCartGate implements Listener {
         return mechanic.getItemID();
     }
 
-    private static boolean isConfiguredGateBlock(@Nullable String nexoId) {
-        if (nexoId == null || nexoId.isBlank() || ConfigManager.MINECART_NEXO_GATE_BLOCKS == null) {
+    static boolean isConfiguredGateBlock(@Nullable String nexoId) {
+        return isConfiguredGateBlock(nexoId, ConfigManager.MINECART_NEXO_GATE_BLOCKS);
+    }
+
+    static boolean isConfiguredGateBlock(@Nullable String nexoId, @Nullable List<String> configuredBlocks) {
+        if (nexoId == null || nexoId.isBlank() || configuredBlocks == null) {
             return false;
         }
-        for (String configured : ConfigManager.MINECART_NEXO_GATE_BLOCKS) {
-            if (configured != null && configured.trim().equalsIgnoreCase(nexoId.trim().toLowerCase(Locale.ROOT))) {
+        String target = nexoId.trim();
+        for (String configured : configuredBlocks) {
+            if (configured != null && configured.trim().equalsIgnoreCase(target)) {
                 return true;
             }
         }

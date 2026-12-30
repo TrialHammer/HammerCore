@@ -6,8 +6,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NexoMineCartGateTest {
@@ -42,5 +44,15 @@ class NexoMineCartGateTest {
                 """);
 
         assertFalse(NexoMineCartGate.hasPresetDefinedOnDisk(itemsDir));
+    }
+
+    @Test
+    void matchesConfiguredGateBlockIdsCaseInsensitivelyAndRejectsNonGates() {
+        assertNull(NexoMineCartGate.canonicalBlockId(null));
+        assertTrue(NexoMineCartGate.isConfiguredGateBlock("minecart_gate", List.of("minecart_gate")));
+        assertTrue(NexoMineCartGate.isConfiguredGateBlock("  MINECART_GATE  ", List.of("minecart_gate")));
+        assertFalse(NexoMineCartGate.isConfiguredGateBlock("pot", List.of("minecart_gate")));
+        assertFalse(NexoMineCartGate.isConfiguredGateBlock("", List.of("minecart_gate")));
+        assertFalse(NexoMineCartGate.isConfiguredGateBlock("minecart_gate", List.of()));
     }
 }
