@@ -1,34 +1,34 @@
-# 专属矿车与闸机
+# Personal minecarts and gates
 
-玩家默认拥有 `hammercore.minecart`，每人同时只能领取一辆专属矿车。右键已注册的闸机即可领车或归还，默认无需切换主手。插件通过物品和实体上的持久标记识别专属矿车，普通矿车不参与回收。
+Everyone gets `hammercore.minecart` by default. Right-click a registered gate to claim or return one cart. By default you need not switch hands. Persistent tags on items and entities distinguish personal carts from ordinary carts.
 
-## 乘车与归还
+## Ride and return
 
-下表均以 `/hammercore minecart` 开头。默认下车时矿车返回背包，领取资格仍被占用，归还后才能重新领取。
+Use these commands after `/hammercore minecart`. By default dismounting puts the cart back in your inventory. Return it before claiming another.
 
-| 子命令 | 作用 |
+| Subcommand | Action |
 | --- | --- |
-| `claim` 或省略 | 领取矿车 |
-| `status`、`recover` | 查询状态、归还主手中或已放置的矿车 |
-| `use` | 按当前状态执行闸机操作 |
-| `stats top`、`stats routes`、`stats station <站名>` | 查看站点排行、热门线路或单站客流 |
+| `claim` or none | Claim a cart. |
+| `status`, `recover` | Inspect your cart or return it from your main hand or the track. |
+| `use` | Perform the gate action for your current state. |
+| `stats top`, `stats routes`, `stats station <name>` | View station rankings, popular routes or station traffic. |
 
-专属矿车默认禁止丢弃、存入容器或参与合成。空车在轨道上停留 30 秒后自动回收，背包已满时移除空车并释放资格。可在 `minecart.special` 中调整 `allow-drop`、`require-main-hand-at-gate` 和 `idle-recover-seconds`，将等待秒数设为 `0` 可关闭闲置回收。
+By default players cannot drop, store or craft with these carts. Empty carts return after 30 seconds on the track. With a full inventory the cart disappears and the claim resets. Under `minecart.special`, adjust `allow-drop`, `require-main-hand-at-gate` and `idle-recover-seconds`. Set the last to `0` to disable idle recovery.
 
-## 管理闸机
+## Register gates
 
-以下子命令还需 `hammercore.minecart.admin`。注册时瞄准六格内的方块，站点可用名称或 `setId:markerId` 指定。启用 `minecart.special.nexo-gate` 后，放置 `minecart_gate` 可自动注册。
+These subcommands also require `hammercore.minecart.admin`. Aim at a block within six blocks and identify stations by name or `setId:markerId`. With `minecart.special.nexo-gate` enabled, placing `minecart_gate` registers it automatically.
 
-| 子命令 | 作用 |
+| Subcommand | Action |
 | --- | --- |
-| `gate add [站点]`、`gate info` | 注册或检查目标闸机，省略站点时尝试就近匹配 |
-| `gate bind <站点>`、`gate unbind`、`gate auto-bind` | 手动绑定、解绑或批量匹配未绑定闸机 |
-| `gate list [页码]`、`gate remove [序号]` | 分页查询并按序号或准星目标移除注册 |
-| `gate clear confirm` | 清空全部闸机注册 |
-| `stats refresh`、`admin reset <玩家>` | 刷新地图图层或清理指定玩家的矿车并释放资格 |
+| `gate add [station]`, `gate info` | Register or inspect the target. Omit the station for a nearby match. |
+| `gate bind <station>`, `gate unbind`, `gate auto-bind` | Bind, detach or match all unbound gates. |
+| `gate list [page]`, `gate remove [index]` | List gates or remove one by index or aim. |
+| `gate clear confirm` | Delete every gate registration. |
+| `stats refresh`, `admin reset <player>` | Refresh the map layer or remove the player’s cart and release the claim. |
 
-## 客流统计
+## Station traffic
 
-`minecart.special.transit` 默认在 64 格内匹配站点，最短行程为 32 格，重复计次冷却为 15 秒。同站往返和只刷闸未乘车的操作不计入线路客流。
+By default `minecart.special.transit` matches stations within 64 blocks, requires a 32-block ride and waits 15 seconds before counting a repeat. Trips to the same station and gate taps without rides do not count toward route traffic.
 
-`MineCartGates` 将注册信息写入 `minecart-gates.yml`，`MineCartStatsStore` 将刷闸和行程数据写入 SQLite 文件 `minecart-stats.db`。安装 Dynmap 后，`minecart.special.dynmap` 默认搜索 `line-` 开头的标记集并在 128 格内关联站点。网页地图中勾选默认隐藏的 `metro-heatmap` 图层即可查看客流。
+`MineCartGates` writes `minecart-gates.yml`. `MineCartStatsStore` records taps and rides in SQLite at `minecart-stats.db`. With Dynmap, `minecart.special.dynmap` searches marker sets starting with `line-` and matches stations within 128 blocks by default. Enable the hidden `metro-heatmap` web layer to see traffic.

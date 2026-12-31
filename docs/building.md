@@ -1,23 +1,15 @@
-# 构建 HammerCore
+# Build HammerCore
 
-使用 JDK 25 和仓库内的 Gradle 9.5 包装器，Java 编译目标为 21。按 [settings.gradle.kts](../settings.gradle.kts) 在同级目录准备 `hammer-commons` 源码，构建通过复合构建解析 `ink.ziip.hammer:hammer-commons:0.2.0` 并将公共类打入插件。
+Use a JDK and the Gradle wrapper. Place `hammer-commons` beside this repository. The composite build in [settings.gradle.kts](../settings.gradle.kts) resolves `ink.ziip.hammer:hammer-commons` and includes shared classes in the plugin.
 
-## 编译依赖
+Gradle also uses Maven repositories or an optional local Paper `libraries/` directory. Prepare these APIs in `libs/` under the names in the [build script](../build.gradle.kts). Install only the integrations you use on the server.
 
-Gradle 从 Maven 仓库或可选的本地 Paper 服务端 `libraries/` 目录解析依赖。按[构建脚本](../build.gradle.kts)在 `libs/` 准备下列 API，服务端只需安装实际启用的联动插件。
-
-| 用途 | 依赖版本 |
+| Feature | Compile dependencies |
 | --- | --- |
-| 酿造、御术与审计 | BreweryX 3.7.1、ProjectKorra 1.12.0、CoreProtect 24.1 |
-| 地图与奖励 | Dynmap 3.7、ItemEdit 4.0.2、LuckPerms Bukkit 5.5.96 |
-| 物品、字形与数据包 | Nexo 1.30、creative-api 1.15.4、PacketEvents Spigot 2.14.0、`nexo-gui-api.jar` |
+| Brewing, bending and auditing | BreweryX, ProjectKorra, CoreProtect |
+| Maps and rewards | Dynmap, ItemEdit, LuckPerms Bukkit |
+| Items, glyphs and packets | Nexo, creative-api, PacketEvents Spigot, `nexo-gui-api.jar` |
 
-缺少 GUI 接口包时，将 `triumph-gui-3.2.0-SNAPSHOT.jar` 放入 `build-stubs/nexo-gui/`。`generateGuiStub` 会调用 Python 3 重定位编译接口，生成的文件只供编译使用。
+If the GUI API is missing, put the required triumph-gui snapshot JAR in `build-stubs/nexo-gui/`. The `generateGuiStub` task uses Python to relocate interfaces for compilation only.
 
-## 测试与打包
-
-```bash
-./gradlew test build
-```
-
-默认 Paper API 为 `26.4.1.build.76-alpha`，输出 `build/libs/HammerCore-1.4.0-26.4.1.jar`。可用 `-PpaperVersion=1.21.4-R0.1-SNAPSHOT` 切换编译依赖，或运行 `bash scripts/build.sh` 将成品复制到 `dist/`。JUnit 5、Mockito 和测试用 SQLite 驱动均不随插件分发。
+Run `./gradlew test build`. Find the plugin in `build/libs/` or use `bash scripts/build.sh` to copy it to `dist/`. To select another Paper API, pass `-PpaperVersion=<coordinate>` with the desired dependency value. The plugin excludes JUnit, Mockito and the test SQLite driver.

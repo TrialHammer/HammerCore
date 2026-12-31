@@ -1,15 +1,13 @@
-# Nexo 配方与方块
+# Nexo recipes and blocks
 
-安装 Nexo 后启用 `settings.enabled`，移除功能重叠的旧字形和家具兼容插件并重启。`NexoIntegration` 在启动时安装字形支持，重载时重新注册配方目录、家具保护、织机和地铁闸机监听器。原版音符盒与红石/TNT 复制机兼容由独立插件 `NexoNoteblock` 提供。
+Install Nexo, enable `settings.enabled`, remove overlapping glyph and furniture plugins and restart. `NexoIntegration` installs glyph support at startup and registers catalog, furniture, loom and gate listeners again on reload. Use the separate `NexoNoteblock` plugin for vanilla note blocks and redstone or TNT duplicators.
 
-## 查找配方
+Players get `innova.catalog` by default. Open `/innovacatalog` or append a search term. Categories follow Nexo item files and appear only for recipes with previews. Click an item for ingredients and results, then return to keep browsing. Smelting pages include equipment and time.
 
-玩家默认拥有 `innova.catalog` 权限。用 `/innovacatalog` 浏览目录，在命令后追加关键词即可筛选。目录按 Nexo 物品文件分组，只列出有可预览配方的分类。点击物品可查看原料和成品，烧制页还显示设备和耗时，返回后可继续浏览。
-
-| 组件 | 数据来源与行为 |
+| Component | Behavior |
 | --- | --- |
-| `NexoRecipeCatalog`、`NexoCatalogRecipeView` | 读取 Nexo 注册的物品和配方，提供只读预览 |
-| `NexoFurnitureProtection` | 对带有归属标记的家具，仅允许所有者或具有 `codframe.admin` 的玩家破坏、损伤或旋转 |
-| `NexoFabricLoom` | 织机交易和预览共用配方规则 |
-| `NexoBuiltinGlyphs`、`NexoShiftPackets` | 识别适配的字形布局后，通过 PacketEvents 为容器上半区、聊天、HUD、Tab 列表与计分板中的旧文本指定偏移字体，缺少依赖时沿用默认字体 |
-| `NexoMineCartGate` | 按预设和方块 ID 在放置时注册[地铁闸机](minecart.md)；仅对已注册闸机响应交互与保护，未注册的历史异常音符盒会在交互或挖掘时自动恢复为原版音符盒 |
+| `NexoRecipeCatalog`, `NexoCatalogRecipeView` | Read registered items and recipes for read-only previews. |
+| `NexoFurnitureProtection` | Only owners and players with `codframe.admin` can break, damage or rotate furniture with ownership tags. |
+| `NexoFabricLoom` | Apply the same recipe rules to trades and previews. |
+| `NexoBuiltinGlyphs`, `NexoShiftPackets` | For recognized layouts, use PacketEvents to shift legacy text in upper inventories, chat, HUD, Tab and scoreboards. Missing dependencies leave the default font. |
+| `NexoMineCartGate` | Use the preset and block ID to register [gates](minecart.md) on placement. Only registered gates receive interaction and protection. Interacting with or mining malformed old unregistered note blocks restores vanilla blocks. |
